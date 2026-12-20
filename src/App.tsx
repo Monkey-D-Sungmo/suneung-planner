@@ -1,0 +1,75 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/context'
+import Centered from './components/Centered'
+import RequireRole from './components/RequireRole'
+import { homePath } from './lib/routes'
+import { isSupabaseConfigured } from './lib/supabase'
+import WeeklySummary from './pages/guardian/WeeklySummary'
+import Login from './pages/Login'
+import Exams from './pages/student/Exams'
+import Roadmap from './pages/student/Roadmap'
+import Settings from './pages/student/Settings'
+import StudentLayout from './pages/student/StudentLayout'
+import Today from './pages/student/Today'
+
+/** 첫 화면: 로그인 여부와 역할에 따라 알맞은 곳으로 보냄 */
+function Home() {
+  const { loading, session, profile } = useAuth()
+  if (loading) return <Centered>불러오는 중…</Centered>
+  if (!session) return <Navigate to="/login" replace />
+  if (!profile) return <Navigate to="/student/today" replace /> // RequireRole 이 안내 화면을 보여 줌
+  return <Navigate to={homePath(profile.role)} replace />
+}
+
+function LoginRoute() {
+  const { session } = useAuth()
+  return session ? <Navigate to="/" replace /> : <Login />
+}
+
+export default function App() {
+  if (!isSupabaseConfigured) {
+    return (
+      <Centered>
+        <p className="font-semibold">Supabase 연결 정보가 없습니다.</p>
+        <p className="text-sm text-gray-500">
+          .env.example 을 복사해 .env 를 만들고 키를 넣은 뒤, npm run dev 를 다시 실행하세요.
+        </p>
+      </Centered>
+    )
+  }
+
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<LoginRoute />} />
+          <Route
+            path="/student"
+            element={
+              <RequireRole role="student">
+                <StudentLayout />
+              </RequireRole>
+            }
+          >
+            <Route index element={<Navigate to="today" replace />} />
+            <Route path="today" element={<Today />} />
+            <Route path="roadmap" element={<Roadmap />} />
+            <Route path="exams" element={<Exams />} />
+            <Route path="settings" element={<Settings />} />
+          </Route>
+          <Route
+            path="/guardian"
+            element={
+              <RequireRole role="guardian">
+                <WeeklySummary />
+              </RequireRole>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}
