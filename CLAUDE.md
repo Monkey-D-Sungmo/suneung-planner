@@ -67,7 +67,16 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 수능일 = 마지막 단계(실전)의 `end_date`. 따로 설정 테이블을 두지 않음
 - 과목: 국어, 수학, 영어, 한국사, 통합사회, 통합과학, 종합(봉투모의고사 등)
 - 교재 잠금: 같은 과목 안에서 `sort_order` 순서대로 열림
-- 데이터 불러오기 함수는 `src/lib/data.ts` 에 모음
+- 데이터 불러오기 함수는 `src/lib/data.ts` 에 모음, 날짜 계산은 `src/lib/date.ts`
+
+오늘 할 일 규칙 (`supabase/migrations/003_daily_tasks_logic.sql`):
+
+- 생성·이월·체크는 DB 함수 `generate_daily_tasks(날짜)`, `set_task_done(id, 완료)` 가 한 번에 처리 (여러 번 불러도 중복 없음)
+- 교재 잠금은 뷰 `book_status.unlocked` 한 곳에서 계산 (로드맵과 할 일 생성이 같은 규칙 사용). 선택 교재는 뒤 교재를 막지 않음
+- 열린 교재 = 잠금 해제 + 미완료 + 그 교재의 단계가 현재 단계이거나 그 이전. 첫 단계 시작 전이면 첫 단계를 현재 단계로 봄
+- 하루 분량 = (남은 분량 − 이월분) ÷ 단계 종료일까지 남은 날(오늘 포함), 올림. 지난 단계 교재는 현재 단계 종료일 기준
+- 이월: 지난 날짜의 못 한 일을 오늘로 옮기고 `carried_over = true`. 같은 교재 이월분은 합침. `planned_date`(처음 계획일)로 며칠째인지 계산, 3일 이상이면 안내
+- 이번 주 완료율 = 이번 주(월~일) 할 일 중 완료한 개수 비율
 
 ## 규칙
 
@@ -91,4 +100,5 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 실행: `npm run dev` / 빌드 확인: `npm run build`
 - Supabase 키는 `.env`에만 둔다 (`.env.example` 참고). `.env`는 git에 올리지 않는다
 - DB 변경은 `supabase/migrations/`에 SQL 파일로 남기고 Supabase SQL Editor에서 실행한다
+- 테스트 날짜: dev 서버에서 주소 뒤에 `?date=2027-01-05` → 그 날짜를 오늘로 사용, `?date=today` 로 해제. 진도 초기화는 `supabase/dev_reset_progress.sql`
 - 폴더: `src/lib`(Supabase 클라이언트), `src/auth`(로그인 상태), `src/pages/student`, `src/pages/guardian`

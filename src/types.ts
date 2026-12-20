@@ -50,11 +50,16 @@ export type DailyTask = {
   amount: number
   done: boolean
   carried_over: boolean
+  /** 처음 계획된 날짜. 이월돼도 그대로라서 며칠째 이월인지 알 수 있음 */
+  planned_date: DateString
 }
+
+/** 교재 + 잠금 여부 (book_status 뷰) */
+export type BookStatus = Book & { unlocked: boolean }
 
 /** 할 일 + 교재 정보 (화면에 책 이름을 보여 줄 때) */
 export type DailyTaskWithBook = DailyTask & {
-  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit'>
+  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order'>
 }
 
 /** mock_exams: 모의고사 회차 */
