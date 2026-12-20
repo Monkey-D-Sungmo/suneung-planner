@@ -105,7 +105,8 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 글꼴 Pretendard (npm 패키지 `pretendard`, index.css 에서 불러옴). 글자 크기 4단계: `text-num` 32(D-day·완료율·등급 등 숫자) / `text-title` 20 / `text-body` 16 / `text-caption` 13
 - 카드: 그림자 없이 얇은 테두리 + `rounded-[20px]` (`Card` 컴포넌트). 누르는 곳은 높이 44px 이상(`min-h-11`). 버튼·입력칸 모양은 `src/lib/ui.ts`
 - 공통 조각: `Card`, `SubjectTag`, `ProgressRing`(원형 진행), `MadeBy`, `icons.tsx`(선 아이콘), `ErrorBox`
-- "만든이: 몽키D성모" (`MadeBy`): 로그인·설정·보호자 화면 맨 아래, 작은 회색 글씨
+- "만든이: 몽키D성모" (`MadeBy`): 로그인·보호자 화면 맨 아래, 학생 화면은 `StudentLayout` 에 한 번 넣어 모든 탭 맨 아래(하단 탭 바로 위). 작은 회색 글씨
+- 응원 문구 "훈아 넌 할 수 있어!!": 오늘 화면 '오늘 할 일' 제목 바로 위, 메인 색 한 줄. 오늘 할 일을 다 끝내면 숨기고 축하 메시지만 보임
 
 ## 데이터 모델
 

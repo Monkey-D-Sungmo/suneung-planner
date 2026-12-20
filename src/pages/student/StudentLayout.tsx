@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import MadeBy from '../../components/MadeBy'
 import { BookIcon, ChartIcon, RoadmapIcon, SettingsIcon, TodayIcon } from '../../components/icons'
 
 const tabs = [
@@ -13,8 +14,10 @@ const tabs = [
 export default function StudentLayout() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-      <main className="flex-1 px-5 pt-[max(env(safe-area-inset-top),24px)] pb-28">
+      <main className="flex flex-1 flex-col px-5 pt-[max(env(safe-area-inset-top),24px)] pb-24">
         <Outlet />
+        {/* 모든 탭 맨 아래 (하단 탭 바로 위) */}
+        <MadeBy className="mt-auto pt-10" />
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-md border-t border-line bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur">

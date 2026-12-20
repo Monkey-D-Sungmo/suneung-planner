@@ -141,11 +141,15 @@ export default function Today() {
         </ProgressRing>
       </header>
 
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-title">오늘 할 일</h1>
-        <p className="text-caption text-ink-2">
-          <b className="text-ink">{todayDone}</b> / {todayTasks.length} 완료
-        </p>
+      <div>
+        {/* 응원 문구: 오늘 할 일을 다 끝내면 아래 축하 메시지로 바뀜 */}
+        {!allDone && <p className="mb-1 text-body font-semibold text-main">훈아 넌 할 수 있어!!</p>}
+        <div className="flex items-baseline justify-between">
+          <h1 className="text-title">오늘 할 일</h1>
+          <p className="text-caption text-ink-2">
+            <b className="text-ink">{todayDone}</b> / {todayTasks.length} 완료
+          </p>
+        </div>
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}

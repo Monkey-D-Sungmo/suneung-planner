@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../auth/context'
 import Card from '../../components/Card'
 import ErrorBox from '../../components/ErrorBox'
-import MadeBy from '../../components/MadeBy'
 import SubjectTag from '../../components/SubjectTag'
 import { formatShortDate } from '../../lib/date'
 import {
@@ -65,7 +64,6 @@ export default function Settings() {
         </button>
       </Card>
 
-      <MadeBy className="mt-4" />
     </section>
   )
 }
