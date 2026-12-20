@@ -1,12 +1,15 @@
-// 날짜는 모두 'YYYY-MM-DD' 문자열로 다룹니다 (시간대 문제를 피하려고 계산은 UTC 기준)
+// 날짜는 모두 'YYYY-MM-DD' 문자열로 다룹니다.
+// '오늘'은 항상 한국 시간(Asia/Seoul, UTC+9) 기준 — 휴대폰·PC·서버 시간대가 달라도 같은 날짜.
+// 날짜 더하기·빼기는 시간대와 상관없게 'UTC 자정'으로 바꿔서 계산합니다.
+// (toISOString() 같은 UTC 문자열 변환은 쓰지 않음)
 import type { DateString } from '../types'
 
-/** 기기 현지 시간 기준 오늘 */
-export function todayString(now = new Date()): DateString {
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+/** 한국은 서머타임이 없어서 항상 UTC+9 */
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000
+
+/** 한국 시간 기준 오늘 (now = 지금 시각, 테스트할 때만 넘김) */
+export function todayString(now: Date = new Date()): DateString {
+  return fromUtc(now.getTime() + KST_OFFSET_MS)
 }
 
 function toUtc(date: DateString) {
@@ -15,7 +18,10 @@ function toUtc(date: DateString) {
 }
 
 function fromUtc(ms: number): DateString {
-  return new Date(ms).toISOString().slice(0, 10)
+  const d = new Date(ms)
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(d.getUTCDate()).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${m}-${day}`
 }
 
 const DAY = 24 * 60 * 60 * 1000

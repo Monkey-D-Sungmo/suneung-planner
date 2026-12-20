@@ -173,9 +173,40 @@ function WeekContent({ base, summary, weekStart }: { base: Base; summary: WeekSu
       <RecentExamCard exams={base.exams} targets={base.targets} />
 
       <div className="md:col-span-2">
+        <StartedBooksCard books={base.books} />
+      </div>
+
+      <div className="md:col-span-2">
         <PhaseProgressCard phases={base.phases} books={base.books} />
       </div>
     </div>
+  )
+}
+
+/** 학생이 교재 탭에서 '시작하기'를 누른 책 (아직 못 끝낸 것) */
+function StartedBooksCard({ books }: { books: BookStatus[] }) {
+  const started = books.filter((b) => b.started && b.completed < b.total)
+  return (
+    <Card title="진행 중인 교재" aside={`${started.length}권`}>
+      {started.length === 0 ? (
+        <p className="text-body text-ink-2">아직 시작한 교재가 없어요. 학생이 교재 탭에서 '시작하기'를 누르면 여기에 나와요.</p>
+      ) : (
+        <ul className="grid gap-2.5 md:grid-cols-2">
+          {started.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 rounded-xl border border-outline px-3.5 py-3">
+              <div className="min-w-0 flex-1">
+                <SubjectTag subject={b.subject} plain />
+                <p className="mt-0.5 truncate text-body font-medium">{b.title}</p>
+              </div>
+              <span className="shrink-0 text-caption text-ink-2 tabular-nums">
+                {b.completed} / {b.total}
+                {b.unit}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
 
@@ -328,6 +359,7 @@ function PhaseProgressCard({ phases, books }: { phases: Phase[]; books: BookStat
               <p className="mt-1 text-caption text-ink-3">
                 {b.completed} / {b.total}
                 {b.unit}
+                {b.completed < b.total && (b.started ? ' · 진행 중' : ' · 아직 시작 전')}
                 {(phaseOrder.get(b.phase_id) ?? 0) < current.sort_order && ' · 지난 단계 교재'}
               </p>
             </li>

@@ -127,6 +127,7 @@ function BookProgress({ book, target }: { book: BookStatus; target?: DateString 
         {book.optional && (
           <span className="rounded-md border border-line-strong px-1.5 text-caption text-ink-2">선택</span>
         )}
+        {!book.started && !finished && <span className="text-caption text-ink-3">아직 시작 전</span>}
         <span className="ml-auto shrink-0 text-caption text-ink-2 tabular-nums">
           {finished ? (
             <span className="inline-flex items-center gap-1 font-semibold text-ok">

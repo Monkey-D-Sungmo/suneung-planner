@@ -21,7 +21,7 @@ import { supabase } from './supabase'
 export { todayString } from './date'
 
 const BOOK_COLUMNS =
-  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, release_note'
+  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note'
 
 /** 학습 단계 전체 (순서대로) */
 export async function fetchPhases(): Promise<Phase[]> {
@@ -269,11 +269,20 @@ export async function updateBook(id: number, patch: Partial<BookInput>): Promise
   }
 }
 
-/** '샀음' 체크 (학생만 가능, 보호자는 RLS 로 막힘) */
-export async function setBookPurchased(id: number, purchased: boolean): Promise<void> {
-  const { data, error } = await supabase.from('books').update({ purchased }).eq('id', id).select('id')
+/**
+ * 교재 '시작하기' / 시작 취소 (학생만, DB 함수 set_book_started).
+ * 시작 = 샀음 + 시작, 취소 = 그 책의 못 한 할 일 정리 (체크한 기록·진도는 그대로)
+ */
+export async function setBookStarted(id: number, started: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_book_started', { p_book_id: id, p_started: started })
   if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
-  if (!data?.length) throw new Error('저장하지 못했습니다: 이 계정으로는 바꿀 수 없어요.')
+}
+
+/** 시작했고 아직 못 끝낸 교재 수 (0이면 오늘 화면에 '시작하기' 안내) */
+export async function countStartedBooks(): Promise<number> {
+  const { data, error } = await supabase.from('books').select('completed, total, started').eq('started', true)
+  if (error) throw new Error(`교재를 불러오지 못했습니다: ${error.message}`)
+  return (data as Pick<Book, 'completed' | 'total' | 'started'>[]).filter((b) => b.started && b.completed < b.total).length
 }
 
 /** 알라딘에서 책 이름으로 검색하는 주소 */

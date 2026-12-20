@@ -43,6 +43,8 @@ export type Book = {
   price: number | null
   /** 샀는지 여부 */
   purchased: boolean
+  /** 교재 탭에서 '시작하기'를 눌렀는지 (시작한 책만 오늘 할 일이 만들어짐) */
+  started: boolean
   /** 출간 상태 메모 (예: '2027년 1월 말 출간 예정'), null 이면 판매 중 */
   release_note: string | null
 }

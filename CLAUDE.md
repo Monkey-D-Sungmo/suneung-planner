@@ -79,7 +79,7 @@
 4. **교재 진도**: 교재별 진도 막대, 같은 과목은 앞 책을 끝내야 다음 책이 열림
 5. **모의고사 기록**: 회차별 과목 원점수·등급·백분위 입력, 목표선과 함께 추이 그래프
 6. **주간 요약(보호자)**: 완료율, 공부한 날 수, 이번 주 잘한 점, 최근 모의고사
-7. **교재 구매 목록** (배포 후 추가): 단계별 사야 할 책 카드, 정가·출간 상태, '샀음' 체크, 알라딘 검색 링크. 보호자는 읽기만
+7. **교재 목록·시작하기** (배포 후 추가): 단계별 책 카드, 정가·출간 상태, '시작하기' 버튼(누르면 샀음 + 시작 → 그 책의 할 일이 만들어짐), 알라딘 검색 링크. 보호자는 읽기만
 
 ## 만들지 않는 것
 
@@ -119,19 +119,22 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 
 실제 컬럼 이름과 구현 결정 (`supabase/migrations/002_study_tables.sql`, 타입은 `src/types.ts`):
 
-- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, release_note`), daily_tasks(`task_date, book_id, amount, done, carried_over`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
+- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note`), daily_tasks(`task_date, book_id, amount, done, carried_over`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
 - users 를 뺀 모든 테이블에 `student_id`(기본값 = 로그인한 사람 id)가 있음. RLS 판단용
 - RLS: 학생은 자기 데이터 읽기·쓰기, 보호자는 연결된 학생 데이터 읽기만. 판단 함수는 `private.readable_student_id()`, `private.writable_student_id()`
 - 수능일 = 마지막 단계(실전)의 `end_date`. 따로 설정 테이블을 두지 않음
 - 과목: 국어, 수학, 영어, 한국사, 통합사회, 통합과학, 종합(봉투모의고사 등)
-- 교재 잠금: 같은 과목 안에서 `sort_order` 순서대로 열림
+- 교재 잠금: 같은 과목 안에서 `sort_order` 순서대로 열림 (시작한 앞 책만 막음)
 - 데이터 불러오기 함수는 `src/lib/data.ts` 에 모음, 날짜 계산은 `src/lib/date.ts`
+- **날짜는 전부 한국 시간(Asia/Seoul, UTC+9)**: '오늘'은 `todayString()`(= 지금 시각 + 9시간의 UTC 날짜) 한 곳에서만 정함 → 기기·서버 시간대가 UTC여도 같은 날짜. 날짜 계산은 'YYYY-MM-DD' 문자열을 UTC 자정으로 바꿔서 함. `toISOString()`·`getDate()` 같은 기기 시간대/UTC 변환은 쓰지 않음. DB 함수는 `current_date`·`now()` 로 날짜를 정하지 않고 앱이 보낸 `p_date` 만 씀
 
 오늘 할 일 규칙 (`supabase/migrations/003_daily_tasks_logic.sql`):
 
 - 생성·이월·체크는 DB 함수 `generate_daily_tasks(날짜)`, `set_task_done(id, 완료)` 가 한 번에 처리 (여러 번 불러도 중복 없음)
-- 교재 잠금은 뷰 `book_status.unlocked` 한 곳에서 계산 (로드맵과 할 일 생성이 같은 규칙 사용). 선택 교재는 뒤 교재를 막지 않음
-- 열린 교재 = 잠금 해제 + 미완료 + 그 교재의 단계가 현재 단계이거나 그 이전. 첫 단계 시작 전이면 첫 단계를 현재 단계로 봄
+- **시작하기** (`supabase/migrations/010_book_start.sql`): books.`started`. 교재 탭에서 '시작하기'를 누른 책만 할 일이 만들어지고 이월됨. DB 함수 `set_book_started(id, 시작 여부)`(학생만): 시작 = 샀음 + 시작, 취소(확인 창) = 시작만 끔 + 그 책의 못 한 할 일 정리(체크한 기록·진도는 유지). 출간 예정 책(release_note 있음)은 시작 못 함
+- 시작한 미완료 책이 없으면 오늘 화면에 대기 화면("교재 탭에서 받은 책의 '시작하기'를 눌러 주세요!" + 교재 탭 버튼). 로드맵은 시작 안 한 책에 '아직 시작 전', 보호자는 주간 요약 '진행 중인 교재' 카드와 교재 화면에서 상태만 봄
+- 교재 잠금은 뷰 `book_status.unlocked` 한 곳에서 계산 (로드맵과 할 일 생성이 같은 규칙 사용). 같은 과목에서 **시작했고 못 끝낸** 앞 필수 책만 뒤 책을 막음 (시작 안 한 앞 책·선택 교재는 막지 않음)
+- 열린 교재 = 시작함 + 잠금 해제 + 미완료 + 그 교재의 단계가 현재 단계이거나 그 이전. 첫 단계 시작 전이면 첫 단계를 현재 단계로 봄
 - 하루 분량 = (남은 분량 − 이월분) ÷ **그 책의 목표 종료일**까지 남은 날(오늘 포함), 올림 (`supabase/migrations/008_book_targets.sql`)
 - 목표 종료일은 DB 함수 `book_targets(날짜)` 한 곳에서 계산 (할 일 생성과 로드맵이 같이 씀)
   - 같은 과목·같은 단계의 **필수** 책 = 한 줄(체인). 남은 기간을 **남은 분량 비율**로 나눔: 목표일 = 기준일 − 1 + 올림(남은 날 × 이 책까지 누적 남은 분량 ÷ 체인 전체 남은 분량). 기준일 = 오늘(아직 안 온 단계는 시작일)
@@ -150,15 +153,15 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 모의고사 화면은 Recharts가 커서 따로 불러옴 (`lazy`)
 - 주간 요약 계산은 `src/lib/summary.ts`: 완료율(목표 70%), 공부한 날 = 할 일을 하나라도 끝낸 날(목표 5일), 잘한 점 = 끝낸 할 일이 가장 많은 과목 + 그 주 안의 최장 연속 공부일
 - 설정: 단계 기간(마지막 단계 종료일 = 수능일), 목표 등급(고르면 바로 저장), 교재 추가·수정·삭제. 전체 분량은 끝낸 양보다 작게 못 함
-- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 → 007 → 008 → 009 (008을 나중에 다시 실행하면 목표일 계산이 옛 방식으로 덮이므로 그 뒤 009도 다시. 005·007은 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음. 007은 확률과 통계 정가 14,000원도 넣음)
+- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 (008을 나중에 다시 실행하면 목표일 계산이 옛 방식으로 덮이므로 그 뒤 009도 다시. 005·007은 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음. 007은 확률과 통계 정가 14,000원도 넣음)
 - 교재 목록을 바꿀 때: 새 migration(이미 있는 진도·샀음·완료한 할 일은 유지, 잠긴 교재의 못 한 할 일만 정리) + `seed_study.sql` + 위 '시작 교재 목록' 표를 함께 고친다
 
-교재 구매 목록 (`supabase/migrations/006_books_purchase.sql`):
+교재 목록 (`supabase/migrations/006_books_purchase.sql`, 시작하기는 010):
 
 - books 에 `price`(정가, 원, 빈칸 가능), `purchased`(샀음, 기본 false), `release_note`(출간 상태 메모, 비면 판매 중) 추가. 알려진 정가·출간 상태는 006에서 책 이름으로 넣음
 - 뷰 `book_status` 는 `b.*` 라서 books 에 컬럼을 더하면 **뷰를 다시 만들어야** 새 컬럼이 보임 (006에서 drop → create)
 - 화면은 `src/components/BookShoppingList.tsx` 하나를 학생(`/student/books`)과 보호자(`/guardian/books`, `readOnly`)가 같이 씀
-- 요약: 안 산 책 권수(선택 교재 포함 수 표시), 안 산 책 정가 합계(가격 모르는 책은 빼고 몇 권인지 표시)
+- 요약: 시작 전 책 권수(선택 교재 포함 수 표시), 시작 전 책 정가 합계(가격 모르는 책은 빼고 몇 권인지 표시). 카드 오른쪽 '시작하기 / 진행 중 / 완료' + '구매'
 - 구매 링크 = 알라딘 검색 `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchWord=책이름` (`aladinSearchUrl`)
 - 정가·출간 상태는 설정 → 교재 수정에서도 고칠 수 있음
 - **DB 컬럼을 쓰는 코드를 배포할 때는 SQL을 먼저 실행하고 push** (반대로 하면 배포된 앱이 없는 컬럼을 불러와 오류)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import ErrorBox from '../../components/ErrorBox'
 import { CheckIcon } from '../../components/icons'
 import ProgressRing from '../../components/ProgressRing'
@@ -8,6 +9,7 @@ import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
   CARRY_WARNING_DAYS,
   carriedDays,
+  countStartedBooks,
   examDay,
   fetchDailyTasks,
   fetchPhases,
@@ -15,6 +17,7 @@ import {
   setTaskDone,
 } from '../../lib/data'
 import type { DailyTaskWithBook, DateString } from '../../types'
+import { btnPrimary } from '../../lib/ui'
 
 type Loaded = {
   today: DateString
@@ -22,6 +25,8 @@ type Loaded = {
   todayTasks: DailyTaskWithBook[]
   /** 이번 주(월~일) 할 일 중 오늘 것을 뺀 나머지 */
   otherWeekTasks: DailyTaskWithBook[]
+  /** 교재 탭에서 시작한 책 수 (0이면 대기 화면) */
+  startedCount: number
 }
 
 /** 이월된 일 먼저(오래된 순), 그다음 교재 순서 */
@@ -38,9 +43,10 @@ async function load(): Promise<Loaded> {
   const today = appToday()
   await generateDailyTasks(today)
   const week = weekRange(today)
-  const [phases, weekTasks] = await Promise.all([
+  const [phases, weekTasks, startedCount] = await Promise.all([
     fetchPhases(),
     fetchDailyTasks(week.start, week.end),
+    countStartedBooks(),
   ])
   const exam = examDay(phases)
   return {
@@ -48,6 +54,7 @@ async function load(): Promise<Loaded> {
     dday: exam ? diffDays(today, exam) : null,
     todayTasks: sortTasks(weekTasks.filter((t) => t.task_date === today)),
     otherWeekTasks: weekTasks.filter((t) => t.task_date !== today),
+    startedCount,
   }
 }
 
@@ -95,7 +102,7 @@ export default function Today() {
     )
   }
 
-  const { today, dday, todayTasks, otherWeekTasks } = data
+  const { today, dday, todayTasks, otherWeekTasks, startedCount } = data
   const weekTasks = [...otherWeekTasks, ...todayTasks]
   const weekDone = weekTasks.filter((t) => t.done).length
   const weekRate = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0
@@ -166,7 +173,20 @@ export default function Today() {
         </div>
       )}
 
-      {todayTasks.length === 0 ? (
+      {startedCount === 0 && todayTasks.length === 0 ? (
+        // 대기 화면: 아직 시작한 책이 없음
+        <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-outline px-5 py-8 text-center">
+          <p className="text-body font-semibold text-ink">
+            교재 탭에서 받은 책의
+            <br />
+            '시작하기'를 눌러 주세요!
+          </p>
+          <p className="-mt-2 text-caption text-ink-2">시작한 책만 오늘 할 일이 만들어져요.</p>
+          <Link to="/student/books" className={`${btnPrimary} w-full max-w-60`}>
+            교재 탭으로 가기
+          </Link>
+        </div>
+      ) : todayTasks.length === 0 ? (
         <p className="rounded-xl border border-dashed border-outline p-8 text-center text-body text-ink-2">
           오늘은 할 일이 없어요.
         </p>
