@@ -318,6 +318,8 @@ function BookEditor({
     total: book?.total.toString() ?? '',
     unit: book?.unit ?? BOOK_UNITS[0],
     optional: book?.optional ?? false,
+    price: book?.price?.toString() ?? '',
+    release_note: book?.release_note ?? '',
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -336,6 +338,8 @@ function BookEditor({
       total,
       unit: form.unit,
       optional: form.optional,
+      price: form.price === '' ? null : Number(form.price),
+      release_note: form.release_note.trim() || null,
     }
     setBusy(true)
     setError(null)
@@ -406,6 +410,27 @@ function BookEditor({
               <option key={u}>{u}</option>
             ))}
           </select>
+        </label>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="text-xs text-gray-500">
+          정가(원)
+          <input
+            inputMode="numeric"
+            placeholder="모름"
+            value={form.price}
+            onChange={(e) => setForm({ ...form, price: e.target.value.replace(/[^0-9]/g, '') })}
+            className={`${input} mt-1`}
+          />
+        </label>
+        <label className="col-span-2 text-xs text-gray-500">
+          출간 상태 (비우면 판매 중)
+          <input
+            placeholder="예: 2027년 1월 말 출간 예정"
+            value={form.release_note}
+            onChange={(e) => setForm({ ...form, release_note: e.target.value })}
+            className={`${input} mt-1`}
+          />
         </label>
       </div>
       <label className="flex items-center gap-2 py-1 text-sm">

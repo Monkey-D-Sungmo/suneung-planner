@@ -75,6 +75,7 @@
 4. **교재 진도**: 교재별 진도 막대, 같은 과목은 앞 책을 끝내야 다음 책이 열림
 5. **모의고사 기록**: 회차별 과목 원점수·등급·백분위 입력, 목표선과 함께 추이 그래프
 6. **주간 요약(보호자)**: 완료율, 공부한 날 수, 이번 주 잘한 점, 최근 모의고사
+7. **교재 구매 목록** (배포 후 추가): 단계별 사야 할 책 카드, 정가·출간 상태, '샀음' 체크, 알라딘 검색 링크. 보호자는 읽기만
 
 ## 만들지 않는 것
 
@@ -83,8 +84,8 @@
 
 ## 화면
 
-- 학생(하단 탭): 오늘 / 로드맵 / 모의고사 / 설정
-- 보호자: 주간 요약
+- 학생(하단 탭): 오늘 / 로드맵 / 교재 / 모의고사 / 설정
+- 보호자(위쪽 메뉴): 주간 요약 / 교재
 
 ## 기술 스택
 
@@ -101,7 +102,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 
 실제 컬럼 이름과 구현 결정 (`supabase/migrations/002_study_tables.sql`, 타입은 `src/types.ts`):
 
-- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional`), daily_tasks(`task_date, book_id, amount, done, carried_over`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
+- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, release_note`), daily_tasks(`task_date, book_id, amount, done, carried_over`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
 - users 를 뺀 모든 테이블에 `student_id`(기본값 = 로그인한 사람 id)가 있음. RLS 판단용
 - RLS: 학생은 자기 데이터 읽기·쓰기, 보호자는 연결된 학생 데이터 읽기만. 판단 함수는 `private.readable_student_id()`, `private.writable_student_id()`
 - 수능일 = 마지막 단계(실전)의 `end_date`. 따로 설정 테이블을 두지 않음
@@ -125,7 +126,17 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 모의고사 화면은 Recharts가 커서 따로 불러옴 (`lazy`)
 - 주간 요약 계산은 `src/lib/summary.ts`: 완료율(목표 70%), 공부한 날 = 할 일을 하나라도 끝낸 날(목표 5일), 잘한 점 = 끝낸 할 일이 가장 많은 과목 + 그 주 안의 최장 연속 공부일
 - 설정: 단계 기간(마지막 단계 종료일 = 수능일), 목표 등급(고르면 바로 저장), 교재 추가·수정·삭제. 전체 분량은 끝낸 양보다 작게 못 함
-- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 (005는 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음)
+- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 (005는 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음)
+
+교재 구매 목록 (`supabase/migrations/006_books_purchase.sql`):
+
+- books 에 `price`(정가, 원, 빈칸 가능), `purchased`(샀음, 기본 false), `release_note`(출간 상태 메모, 비면 판매 중) 추가. 알려진 정가·출간 상태는 006에서 책 이름으로 넣음
+- 뷰 `book_status` 는 `b.*` 라서 books 에 컬럼을 더하면 **뷰를 다시 만들어야** 새 컬럼이 보임 (006에서 drop → create)
+- 화면은 `src/components/BookShoppingList.tsx` 하나를 학생(`/student/books`)과 보호자(`/guardian/books`, `readOnly`)가 같이 씀
+- 요약: 안 산 책 권수(선택 교재 포함 수 표시), 안 산 책 정가 합계(가격 모르는 책은 빼고 몇 권인지 표시)
+- 구매 링크 = 알라딘 검색 `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchWord=책이름` (`aladinSearchUrl`)
+- 정가·출간 상태는 설정 → 교재 수정에서도 고칠 수 있음
+- **DB 컬럼을 쓰는 코드를 배포할 때는 SQL을 먼저 실행하고 push** (반대로 하면 배포된 앱이 없는 컬럼을 불러와 오류)
 
 ## 규칙
 

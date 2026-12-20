@@ -20,7 +20,7 @@ import { supabase } from './supabase'
 export { todayString } from './date'
 
 const BOOK_COLUMNS =
-  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional'
+  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, release_note'
 
 /** 학습 단계 전체 (순서대로) */
 export async function fetchPhases(): Promise<Phase[]> {
@@ -225,6 +225,18 @@ export async function updateBook(id: number, patch: Partial<BookInput>): Promise
       throw new Error('전체 분량은 이미 끝낸 양보다 작을 수 없어요.')
     throw new Error(`교재를 저장하지 못했습니다: ${error.message}`)
   }
+}
+
+/** '샀음' 체크 (학생만 가능, 보호자는 RLS 로 막힘) */
+export async function setBookPurchased(id: number, purchased: boolean): Promise<void> {
+  const { data, error } = await supabase.from('books').update({ purchased }).eq('id', id).select('id')
+  if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
+  if (!data?.length) throw new Error('저장하지 못했습니다: 이 계정으로는 바꿀 수 없어요.')
+}
+
+/** 알라딘에서 책 이름으로 검색하는 주소 */
+export function aladinSearchUrl(title: string): string {
+  return `https://www.aladin.co.kr/search/wsearchresult.aspx?SearchWord=${encodeURIComponent(title)}`
 }
 
 /** 교재 삭제 (그 교재의 할 일도 함께 지워짐) */

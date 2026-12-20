@@ -39,6 +39,12 @@ export type Book = {
   completed: number
   sort_order: number
   optional: boolean
+  /** 정가(원), 모르면 null */
+  price: number | null
+  /** 샀는지 여부 */
+  purchased: boolean
+  /** 출간 상태 메모 (예: '2027년 1월 말 출간 예정'), null 이면 판매 중 */
+  release_note: string | null
 }
 
 /** daily_tasks: 하루 할 일 */
@@ -108,4 +114,7 @@ export type MockExamInput = {
 }
 
 /** 교재 추가·수정할 때 넘기는 값 */
-export type BookInput = Pick<Book, 'phase_id' | 'subject' | 'title' | 'total' | 'unit' | 'optional'>
+export type BookInput = Pick<
+  Book,
+  'phase_id' | 'subject' | 'title' | 'total' | 'unit' | 'optional' | 'price' | 'release_note'
+>

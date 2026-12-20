@@ -6,8 +6,11 @@ import Centered from './components/Centered'
 import RequireRole from './components/RequireRole'
 import { homePath } from './lib/routes'
 import { isSupabaseConfigured } from './lib/supabase'
+import GuardianBooks from './pages/guardian/GuardianBooks'
+import GuardianLayout from './pages/guardian/GuardianLayout'
 import WeeklySummary from './pages/guardian/WeeklySummary'
 import Login from './pages/Login'
+import Books from './pages/student/Books'
 import Roadmap from './pages/student/Roadmap'
 import Settings from './pages/student/Settings'
 import StudentLayout from './pages/student/StudentLayout'
@@ -74,6 +77,7 @@ export default function App() {
             <Route index element={<Navigate to="today" replace />} />
             <Route path="today" element={<Today />} />
             <Route path="roadmap" element={<Roadmap />} />
+            <Route path="books" element={<Books />} />
             <Route
               path="exams"
               element={
@@ -88,10 +92,13 @@ export default function App() {
             path="/guardian"
             element={
               <RequireRole role="guardian">
-                <WeeklySummary />
+                <GuardianLayout />
               </RequireRole>
             }
-          />
+          >
+            <Route index element={<WeeklySummary />} />
+            <Route path="books" element={<GuardianBooks />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

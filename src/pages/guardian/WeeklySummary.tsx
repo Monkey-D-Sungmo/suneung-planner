@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../../auth/context'
 import Card from '../../components/Card'
 import ErrorBox from '../../components/ErrorBox'
-import TestDateBanner from '../../components/TestDateBanner'
 import { addDays, appToday, diffDays, formatKoreanDate, formatShortDate, weekRange } from '../../lib/date'
 import {
   fetchBookStatuses,
   fetchDailyTasks,
   fetchMockExams,
   fetchPhases,
-  fetchStudentName,
   fetchTargetGrades,
   findCurrentPhase,
 } from '../../lib/data'
@@ -30,7 +27,6 @@ import type {
 } from '../../types'
 
 type Base = {
-  studentName: string | null
   phases: Phase[]
   books: BookStatus[]
   exams: MockExamWithScores[]
@@ -39,7 +35,6 @@ type Base = {
 
 /** 보호자 화면: 읽기 전용 주간 요약 (PC·휴대폰 모두) */
 export default function WeeklySummary() {
-  const { signOut } = useAuth()
   const thisWeekStart = weekRange(appToday()).start
   const [weekStart, setWeekStart] = useState(thisWeekStart)
   const [base, setBase] = useState<Base | null>(null)
@@ -47,9 +42,9 @@ export default function WeeklySummary() {
   const [error, setError] = useState<string | null>(null)
 
   const loadBase = useCallback(() => {
-    Promise.all([fetchStudentName(), fetchPhases(), fetchBookStatuses(), fetchMockExams(), fetchTargetGrades()])
-      .then(([studentName, phases, books, exams, targets]) => {
-        setBase({ studentName, phases, books, exams, targets })
+    Promise.all([fetchPhases(), fetchBookStatuses(), fetchMockExams(), fetchTargetGrades()])
+      .then(([phases, books, exams, targets]) => {
+        setBase({ phases, books, exams, targets })
         setError(null)
       })
       .catch((e: Error) => setError(e.message))
@@ -72,20 +67,7 @@ export default function WeeklySummary() {
   const isThisWeek = weekStart === thisWeekStart
 
   return (
-    <div className="mx-auto min-h-dvh max-w-4xl px-4 py-6 md:px-8">
-      <TestDateBanner />
-      <header className="mt-2 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold md:text-2xl">
-            {base?.studentName ? `${base.studentName}의 ` : ''}주간 요약
-          </h1>
-          <p className="mt-0.5 text-xs text-gray-500">읽기 전용 화면이에요</p>
-        </div>
-        <button onClick={signOut} className="shrink-0 text-sm text-gray-500 underline">
-          로그아웃
-        </button>
-      </header>
-
+    <div>
       {/* 주 넘기기 */}
       <nav className="mt-5 flex items-center justify-between rounded-2xl bg-gray-100 p-1.5">
         <button

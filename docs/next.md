@@ -1,180 +1,84 @@
 # 다음에 내가 할 일
 
-단계가 끝날 때마다 이 파일을 새로 고친다. 지난 내용은 git 기록에 남는다.
+단계가 끝날 때마다 이 파일을 새로 고친다. 지난 내용(GitHub·Vercel 배포 과정 등)은 git 기록에 남는다.
 
-마지막 수정: 5단계 배포 완료 후
+마지막 수정: 교재 탭(사야 할 책 목록) 추가 후
 
-## 지금 상태: 배포 완료 ✅
+## 지금 상태
 
-- 배포 주소: https://suneung-planner-chi.vercel.app
-- GitHub: https://github.com/Monkey-D-Sungmo/suneung-planner (`git push` 하면 Vercel이 자동으로 다시 배포)
-- 완료: GitHub 업로드, Vercel 배포(환경변수 포함), Supabase URL Configuration 등록, README 배포 주소
-- 남은 일
-  1. 배포 주소에서 **F 체크리스트** 확인 (학생·보호자)
-  2. **A** 보호자 권한 점검 SQL을 아직 안 돌렸다면 실행
-  3. F 아래 **실제로 쓰기 전 정리** (테스트 기록 초기화, 임시 분량 수정)
-  4. **G** 사용법을 조카에게 보내기
-  5. README의 화면 캡처와 '어려웠던 점과 해결 방법' 채우기
+- 배포 주소: https://suneung-planner-chi.vercel.app (`git push` 하면 Vercel이 자동으로 다시 배포)
+- 새 기능 **교재 탭** 코드 완료, 커밋함. **아직 push 안 함**
+- 바뀐 것
+  - 학생 하단 탭: 오늘 / 로드맵 / **교재** / 모의고사 / 설정
+  - 보호자 화면 위쪽 메뉴: 주간 요약 / **교재** (읽기 전용)
+  - 설정 → 교재 수정에 **정가**, **출간 상태** 칸 추가
 
-아래 A~E는 이미 끝낸 과정의 기록이다 (다시 배포할 때 참고).
+## ⚠️ 순서가 중요: SQL 먼저, push는 나중
 
----
+새 코드는 books의 새 칸(price, purchased, release_note)을 읽는다. SQL을 실행하기 전에 push하면 배포된 앱의 로드맵·설정·보호자 화면에 오류가 난다.
 
-## A. 실제 Supabase에서 보호자 권한(RLS) 확인 (2분)
+**1 SQL 실행 → 2 내 컴퓨터에서 확인 → 3 push → 4 배포 주소에서 확인**
 
-1. Supabase 대시보드 → 왼쪽 **SQL Editor** → **New query**
-2. `supabase/check_rls_guardian.sql` 내용을 붙여 넣고 **Run**
-3. 결과 표 확인
-   - **바뀐_행** 칸이 7줄 모두 **0** → 통과 (보호자는 아무것도 못 고침)
-   - **읽은_행** 칸은 0보다 큰 숫자 → 보호자가 읽기는 가능
-   - 이 SQL은 고쳐 본 뒤 무조건 되돌리므로 데이터는 바뀌지 않는다
+## 1. Supabase에서 SQL 실행
 
----
+1. Supabase 대시보드 → **SQL Editor** → **New query**
+2. `supabase/migrations/006_books_purchase.sql` 내용을 전부 붙여 넣고 **Run**
+3. 결과 표 확인 (23줄, 단계 순서대로)
+   - 정가가 들어간 책 12권: 수능개념(대수)·(한국사) 11,000 / 스타트 통합과학·통합사회 14,000 / 빌드업 독서 19,000 / 빌드업 영어독해 19,000 / 빌드업 통합과학 17,000 / 나비효과 21,000 / 워크북 19,000 / 기출 코어 통합과학·통합사회 14,000 / 학력평가 기출문제집 15,000
+   - 수능특강 4권: 출간상태 `2027년 1월 말 출간 예정`, 수능완성 2권: `2027년 4월 말 출간 예정`
+   - 나머지: 정가 `NULL`, 출간상태 `판매 중`
+   - 샀음: 모두 `false`
+4. 여러 번 실행해도 안전 (이미 체크한 '샀음'은 그대로). 단, 정가·출간 상태는 이 파일의 값으로 다시 덮어씀
 
-## B. GitHub에 올리기
+추가 확인 (선택): 정가 합계가 188,000원인지
 
-### B-0. 먼저 결정: 커밋에 적힌 이메일
+```sql
+select sum(price) from books;
+```
 
-지금까지의 커밋에는 git 설정의 **이메일 주소**가 기록되어 있다. 저장소를 공개(Public)로 올리면 누구나 이 이메일을 볼 수 있다.
-
-- 괜찮으면 → B-1로
-- 숨기고 싶으면 → 아직 한 번도 올리지 않았으니 지금 바꾸면 된다
-  1. GitHub 로그인 → 오른쪽 위 프로필 → **Settings → Emails**
-  2. **Keep my email addresses private** 체크 → 아래에 보이는 `숫자+아이디@users.noreply.github.com` 주소 복사
-  3. 터미널에서 (프로젝트 폴더 `~/수능준비` 안에서):
+## 2. 내 컴퓨터에서 확인 (`npm run dev`)
 
 ```bash
-git config user.email "복사한주소@users.noreply.github.com"
+npm run dev
 ```
-  - 뜻: 이 프로젝트의 커밋에 쓸 이메일을 GitHub 비공개 주소로 바꾼다
+- 뜻: 개발 서버 실행 → 브라우저에서 http://localhost:5173 (끝낼 때는 터미널에서 Ctrl+C)
 
-```bash
-git rebase --root --exec "git commit --amend --no-edit --reset-author"
-```
-  - 뜻: 첫 커밋부터 하나씩 다시 저장하면서, 작성자 정보를 방금 바꾼 이메일로 고친다 (내용은 그대로)
+학생 계정 (브라우저 F12 → 휴대폰 보기 아이콘으로 세로 화면):
 
-```bash
-git log --format="%an <%ae>" | sort -u
-```
-  - 뜻: 커밋 작성자 목록을 중복 없이 보여 준다 → noreply 주소 한 줄만 나오면 성공
+- [ ] 하단 탭이 **오늘 / 로드맵 / 교재 / 모의고사 / 설정** 5개, 글자가 안 잘림
+- [ ] 교재 탭 맨 위: **아직 안 산 책 23권 (선택 교재 3권 포함)**, **정가 합계 188,000원 (가격 모르는 11권 빼고)**
+- [ ] 기초 / 개념 / 기출 / 실전 묶음으로 카드가 나옴
+- [ ] 카드에 과목, 책 이름, 분량, 정가(없으면 '가격 미정'), 출간 상태
+- [ ] 선택 교재 3권(빌드업 통합과학, 수능특강 통합과학·통합사회)에 **선택** 표시
+- [ ] 수능특강·수능완성 카드는 흐리고 노란색 '출간 예정' 표시
+- [ ] **샀음** 누르면 초록색 → 요약의 권수·합계가 바로 줄어듦 → 새로고침해도 유지 → 다시 누르면 해제
+- [ ] **구매 링크 ↗** 누르면 새 탭에서 알라딘 검색 결과가 그 책 이름으로 열림
+- [ ] 설정 → 교재 → 아무 책 **수정**: 정가·출간 상태 칸이 보이고, 바꾸면 교재 탭에 반영
 
-### B-1. `.env`가 안 올라가는지 확인
+보호자 계정:
 
-```bash
-git check-ignore -v .env
-```
-- 뜻: `.env`가 무시 목록에 있는지 확인 → `.gitignore:...:.env  .env` 처럼 나오면 OK
+- [ ] 위쪽에 **주간 요약 / 교재** 메뉴, 교재를 누르면 같은 목록
+- [ ] '샀음' 자리에 **샀음 ✓ / 아직 안 삼** 글자만 있고 누를 수 없음
+- [ ] 학생이 체크한 책이 보호자 화면에서도 '샀음 ✓'
+- [ ] 주간 요약 화면은 전과 같음
 
-```bash
-git ls-files | grep env
-```
-- 뜻: git이 관리하는 파일 중 이름에 env가 있는 것 → **`.env.example` 한 줄만** 나와야 OK
+DB에서 보호자가 못 바꾸는지 (선택): `supabase/check_rls_guardian.sql` 다시 실행 → 바뀐_행 모두 0
 
-```bash
-git log --all --oneline -- .env
-```
-- 뜻: `.env`가 커밋된 적이 있는지 기록을 찾는다 → **아무것도 안 나와야** OK
-
-### B-2. GitHub에 빈 저장소 만들기 (웹에서)
-
-1. https://github.com 로그인 → 오른쪽 위 **+** → **New repository**
-2. Repository name: `suneung-planner` (원하는 이름)
-3. **Public** 선택 (포트폴리오용)
-4. **Add a README / .gitignore / license 는 모두 체크하지 않기** (이미 있어서 충돌남)
-5. **Create repository** → 화면에 나오는 `https://github.com/아이디/suneung-planner.git` 주소 복사
-
-### B-3. 비밀번호 대신 쓸 토큰 만들기
-
-GitHub는 터미널에서 비밀번호를 받지 않는다. 대신 **토큰**을 쓴다.
-
-1. GitHub → 프로필 → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
-2. Repository access: **Only select repositories** → `suneung-planner`
-3. Permissions → Repository permissions → **Contents: Read and write**
-4. **Generate token** → 나온 `github_pat_...` 를 복사 (다시 볼 수 없으니 바로 사용)
-
-### B-4. 올리기 (내 터미널에서 직접)
-
-push는 아이디·토큰을 물어보므로, Claude 대화창의 `!` 말고 **내 터미널 창**에서 친다.
-
-```bash
-cd ~/수능준비
-```
-- 뜻: 프로젝트 폴더로 이동
-
-```bash
-git remote add origin https://github.com/아이디/suneung-planner.git
-```
-- 뜻: 이 폴더의 "올릴 곳(origin)"으로 방금 만든 GitHub 저장소를 등록
-
-```bash
-git push -u origin main
-```
-- 뜻: main 브랜치를 GitHub에 올린다. `-u`는 다음부터 `git push`만 쳐도 같은 곳에 올리게 기억시킴
-- Username: GitHub 아이디 / Password: **토큰(`github_pat_...`)** 붙여 넣기 (화면에 안 보여도 정상)
-
-### B-5. 확인
-
-- GitHub 저장소 페이지 새로고침 → 파일 목록과 README가 보이면 성공
-- 파일 목록에 **`.env`가 없어야** 한다 (`.env.example`만 있음)
-
----
-
-## C. Vercel 배포
-
-1. https://vercel.com → **Sign Up → Continue with GitHub** (GitHub 계정으로 가입)
-2. 대시보드 → **Add New… → Project**
-3. 목록에서 `suneung-planner` 옆 **Import** (안 보이면 *Adjust GitHub App Permissions* 로 저장소 접근 허용)
-4. 설정 화면
-   - Framework Preset: **Vite** (자동으로 잡힘)
-   - Build Command `npm run build`, Output Directory `dist` (기본값 그대로)
-   - **Environment Variables** 펼치기 → 아래 두 개 추가. 값은 내 컴퓨터의 `.env` 파일에서 복사
-
-| Key | Value |
-|---|---|
-| `VITE_SUPABASE_URL` | `.env`의 같은 이름 값 (`https://...supabase.co`) |
-| `VITE_SUPABASE_ANON_KEY` | `.env`의 같은 이름 값 |
-
-5. **Deploy** → 1분쯤 뒤 축하 화면 → 주소(`https://suneung-planner-xxxx.vercel.app`) 복사
-
-참고
-
-- 환경변수를 나중에 넣거나 바꿨다면: 프로젝트 → **Deployments** → 맨 위 배포의 **⋯ → Redeploy** (빌드할 때 값이 들어가서 다시 배포해야 반영됨)
-- 화면에 "Supabase 연결 정보가 없습니다"가 나오면 → 환경변수 이름 오타 확인 후 Redeploy
-- 앞으로는 `git push` 할 때마다 Vercel이 자동으로 다시 배포한다
-- 주소 새로고침 시 404가 안 나게 하는 설정(`vercel.json`)은 이미 들어 있다
-
-## D. Supabase에 배포 주소 등록
-
-1. Supabase 대시보드 → **Authentication → URL Configuration**
-2. **Site URL**: Vercel 주소 (`https://suneung-planner-xxxx.vercel.app`) → Save
-3. **Redirect URLs → Add URL**: `https://suneung-planner-xxxx.vercel.app/**` → Save
-
-(이메일+비밀번호 로그인은 이것 없이도 되지만, 나중에 비밀번호 재설정 메일 같은 링크가 배포 주소로 가게 하려면 필요)
-
-## E. README에 배포 주소 넣기
-
-`README.md` 맨 위 `**배포 주소:**` 줄을 실제 주소로 바꾼 뒤:
-
-```bash
-git add README.md
-```
-- 뜻: 바뀐 README를 커밋 준비 목록에 넣기
-
-```bash
-git commit -m "README에 배포 주소 추가"
-```
-- 뜻: 지금 상태를 메시지와 함께 저장
+## 3. GitHub에 올리기 (확인이 끝나면)
 
 ```bash
 git push
 ```
-- 뜻: GitHub에 올리기 → Vercel이 자동으로 다시 배포
+- 뜻: 저장한 커밋을 GitHub에 올림 → Vercel이 자동으로 다시 배포 (1~2분)
 
-(Claude에게 "배포 주소는 ○○야, README에 넣고 커밋해 줘"라고 해도 된다)
+## 4. 배포 주소에서 확인
+
+- https://suneung-planner-chi.vercel.app 에서 2번 체크리스트를 휴대폰으로 한 번 더
+- Vercel 대시보드 → Deployments 맨 위가 **Ready** 인지
 
 ---
 
-## F. 배포 주소에서 확인 체크리스트
+## 이전부터 남은 일: 배포 주소 확인 체크리스트
 
 휴대폰과 PC에서 배포 주소로 접속해서 확인한다. (`?date=` 테스트 날짜는 배포 주소에서는 작동하지 않는 게 정상)
 
@@ -210,7 +114,7 @@ git push
 
 ---
 
-## G. 조카에게 알려 줄 휴대폰 사용법
+## 조카에게 알려 줄 휴대폰 사용법
 
 카톡으로 그대로 보내도 되는 길이로 정리했다.
 
@@ -231,6 +135,7 @@ git push
 >
 > **가끔**
 > - **로드맵** 탭: 지금 어느 단계인지, 책마다 얼마나 했는지. 앞 책을 끝내면 다음 책이 열려 🔒
+> - **교재** 탭: 사야 할 책 목록. 산 책은 **샀음** 톡, **구매 링크**로 알라딘에서 찾기. 흐린 책은 아직 안 나온 책
 > - **모의고사** 탭: 시험 보고 나면 **+ 성적 입력** → 과목별 원점수·등급·백분위
 > - **설정** 탭: 목표 등급, 로그아웃
 >
