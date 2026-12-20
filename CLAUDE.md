@@ -59,6 +59,16 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - `mock_exams`(id, 회차, 날짜)
 - `exam_scores`(id, mock_exam_id, 과목, 원점수, 등급, 백분위)
 
+실제 컬럼 이름과 구현 결정 (`supabase/migrations/002_study_tables.sql`, 타입은 `src/types.ts`):
+
+- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional`), daily_tasks(`task_date, book_id, amount, done, carried_over`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
+- users 를 뺀 모든 테이블에 `student_id`(기본값 = 로그인한 사람 id)가 있음. RLS 판단용
+- RLS: 학생은 자기 데이터 읽기·쓰기, 보호자는 연결된 학생 데이터 읽기만. 판단 함수는 `private.readable_student_id()`, `private.writable_student_id()`
+- 수능일 = 마지막 단계(실전)의 `end_date`. 따로 설정 테이블을 두지 않음
+- 과목: 국어, 수학, 영어, 한국사, 통합사회, 통합과학, 종합(봉투모의고사 등)
+- 교재 잠금: 같은 과목 안에서 `sort_order` 순서대로 열림
+- 데이터 불러오기 함수는 `src/lib/data.ts` 에 모음
+
 ## 규칙
 
 - 학생 화면은 **휴대폰 세로 기준**, 하루 체크는 **10초 안에** 끝나야 함

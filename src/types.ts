@@ -7,3 +7,74 @@ export type Profile = {
   role: Role
   student_id: string | null
 }
+
+export type Subject = '국어' | '수학' | '영어' | '한국사' | '통합사회' | '통합과학' | '종합'
+/** 모의고사 점수를 입력하는 과목 ('종합' 제외) */
+export type ExamSubject = Exclude<Subject, '종합'>
+export type BookUnit = '강' | '쪽'
+
+/** 날짜는 'YYYY-MM-DD' 문자열 */
+export type DateString = string
+
+/** phases: 학습 단계. 4단계의 end_date 가 수능일 */
+export type Phase = {
+  id: number
+  student_id: string
+  name: string
+  start_date: DateString
+  end_date: DateString
+  goal: string
+  sort_order: number
+}
+
+/** books: 교재. 같은 과목 안에서는 sort_order 순서대로 열림 */
+export type Book = {
+  id: number
+  student_id: string
+  phase_id: number
+  subject: Subject
+  title: string
+  total: number
+  unit: BookUnit
+  completed: number
+  sort_order: number
+  optional: boolean
+}
+
+/** daily_tasks: 하루 할 일 */
+export type DailyTask = {
+  id: number
+  student_id: string
+  task_date: DateString
+  book_id: number
+  amount: number
+  done: boolean
+  carried_over: boolean
+}
+
+/** 할 일 + 교재 정보 (화면에 책 이름을 보여 줄 때) */
+export type DailyTaskWithBook = DailyTask & {
+  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit'>
+}
+
+/** mock_exams: 모의고사 회차 */
+export type MockExam = {
+  id: number
+  student_id: string
+  name: string
+  exam_date: DateString
+}
+
+/** exam_scores: 과목별 점수 (입력 안 한 칸은 null) */
+export type ExamScore = {
+  id: number
+  student_id: string
+  mock_exam_id: number
+  subject: ExamSubject
+  raw_score: number | null
+  grade: number | null
+  percentile: number | null
+}
+
+/** 회차 + 그 회차의 과목별 점수 */
+export type MockExamWithScores = MockExam & { scores: ExamScore[] }
