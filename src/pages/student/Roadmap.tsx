@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import ErrorBox from '../../components/ErrorBox'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, formatShortDate } from '../../lib/date'
 import { fetchBookStatuses, fetchPhases, findCurrentPhase } from '../../lib/data'
@@ -15,13 +16,17 @@ export default function Roadmap() {
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     load()
-      .then(setData)
+      .then((d) => {
+        setData(d)
+        setError(null)
+      })
       .catch((e: Error) => setError(e.message))
   }, [])
+  useEffect(reload, [reload])
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>
+  if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!data) return <p className="text-gray-500">불러오는 중…</p>
 
   const { phases, books, currentId } = data
@@ -31,6 +36,12 @@ export default function Roadmap() {
     <section className="flex flex-col gap-4">
       <TestDateBanner />
       <h1 className="text-xl font-bold">로드맵</h1>
+
+      {phases.length === 0 && (
+        <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500">
+          아직 학습 단계가 없어요. Supabase에서 seed_study.sql을 실행했는지 확인해 주세요.
+        </p>
+      )}
 
       <ol className="flex flex-col gap-4">
         {phases.map((phase, i) => {
@@ -64,11 +75,15 @@ export default function Roadmap() {
               </p>
               <p className="mt-2 text-sm">{phase.goal}</p>
 
-              <ul className="mt-4 flex flex-col gap-3">
-                {phaseBooks.map((book) => (
-                  <BookProgress key={book.id} book={book} />
-                ))}
-              </ul>
+              {phaseBooks.length === 0 ? (
+                <p className="mt-4 text-sm text-gray-500">이 단계에 교재가 없어요. 설정에서 추가할 수 있어요.</p>
+              ) : (
+                <ul className="mt-4 flex flex-col gap-3">
+                  {phaseBooks.map((book) => (
+                    <BookProgress key={book.id} book={book} />
+                  ))}
+                </ul>
+              )}
             </li>
           )
         })}

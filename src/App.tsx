@@ -14,7 +14,19 @@ import StudentLayout from './pages/student/StudentLayout'
 import Today from './pages/student/Today'
 
 // 모의고사 화면은 그래프 라이브러리(Recharts)가 커서, 탭을 열 때 따로 불러옴
-const Exams = lazy(() => import('./pages/student/Exams'))
+// 새 버전을 배포하면 예전 파일이 사라져서 불러오기가 실패할 수 있음 → 새로고침 안내
+const Exams = lazy(() =>
+  import('./pages/student/Exams').catch(() => ({
+    default: () => (
+      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <p>화면을 불러오지 못했어요. 앱이 새 버전으로 바뀌었거나 인터넷이 끊겼을 수 있어요.</p>
+        <button onClick={() => location.reload()} className="mt-2 font-semibold underline">
+          새로고침
+        </button>
+      </div>
+    ),
+  })),
+)
 
 /** 첫 화면: 로그인 여부와 역할에 따라 알맞은 곳으로 보냄 */
 function Home() {
@@ -36,7 +48,10 @@ export default function App() {
       <Centered>
         <p className="font-semibold">Supabase 연결 정보가 없습니다.</p>
         <p className="text-sm text-gray-500">
-          .env.example 을 복사해 .env 를 만들고 키를 넣은 뒤, npm run dev 를 다시 실행하세요.
+          내 컴퓨터: .env.example 을 복사해 .env 를 만들고 키를 넣은 뒤, npm run dev 를 다시 실행하세요.
+        </p>
+        <p className="text-sm text-gray-500">
+          Vercel: 프로젝트 Settings → Environment Variables 에 두 키를 넣고 다시 배포(Redeploy)하세요.
         </p>
       </Centered>
     )

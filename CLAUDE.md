@@ -152,3 +152,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - DB 변경은 `supabase/migrations/`에 SQL 파일로 남기고 Supabase SQL Editor에서 실행한다
 - 테스트 날짜: dev 서버에서 주소 뒤에 `?date=2027-01-05` → 그 날짜를 오늘로 사용, `?date=today` 로 해제. 진도 초기화는 `supabase/dev_reset_progress.sql`
 - 폴더: `src/lib`(Supabase 클라이언트), `src/auth`(로그인 상태), `src/pages/student`, `src/pages/guardian`
+- 배포: GitHub → Vercel 자동 배포. Vercel 환경변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (바꾸면 Redeploy). `vercel.json`은 새로고침 404 방지용 (모든 주소 → index.html). Node 버전은 `package.json`의 `engines`(22.x)
+- 보호자 권한 점검: `supabase/check_rls_guardian.sql` (바뀐 행이 모두 0이면 통과, 실행 후 자동으로 되돌림)
+- 오류 안내: 영어 오류 메시지는 `src/lib/errors.ts`의 `errorHint`가 한국어 안내로 바꿔 `ErrorBox`에 보여 줌
+- 사용자가 직접 할 일·확인 방법은 `docs/next.md`

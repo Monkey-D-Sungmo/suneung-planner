@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/context'
+import { errorHint } from '../lib/errors'
 
 export default function Login() {
   const { signIn } = useAuth()
@@ -13,7 +14,7 @@ export default function Login() {
     setSubmitting(true)
     setError(null)
     const message = await signIn(email, password)
-    if (message) setError('이메일 또는 비밀번호를 확인해 주세요.')
+    if (message) setError(errorHint(message) ?? '이메일 또는 비밀번호를 확인해 주세요.')
     setSubmitting(false)
   }
 

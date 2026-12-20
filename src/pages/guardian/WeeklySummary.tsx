@@ -56,7 +56,8 @@ export default function WeeklySummary() {
   }, [])
   useEffect(loadBase, [loadBase])
 
-  // 주를 바꿀 때마다 그 주의 할 일을 불러옴
+  // 주를 바꿀 때마다(또는 '다시 시도'를 누르면) 그 주의 할 일을 불러옴
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
     let cancelled = false
     fetchDailyTasks(weekStart, addDays(weekStart, 6))
@@ -65,7 +66,7 @@ export default function WeeklySummary() {
     return () => {
       cancelled = true
     }
-  }, [weekStart])
+  }, [weekStart, retry])
 
   const weekTasks = tasks?.week === weekStart ? tasks.list : null
   const isThisWeek = weekStart === thisWeekStart
@@ -110,7 +111,13 @@ export default function WeeklySummary() {
 
       {error && (
         <div className="mt-4">
-          <ErrorBox message={error} onRetry={loadBase} />
+          <ErrorBox
+            message={error}
+            onRetry={() => {
+              loadBase()
+              setRetry((n) => n + 1)
+            }}
+          />
         </div>
       )}
 
