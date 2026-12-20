@@ -2,12 +2,21 @@
 
 단계가 끝날 때마다 이 파일을 새로 고친다. 지난 내용은 git 기록에 남는다.
 
-마지막 수정: 5단계(점검·배포·README) 준비 완료 후
+마지막 수정: 5단계 배포 완료 후
 
-## 지금 상태
+## 지금 상태: 배포 완료 ✅
 
-- 1~5단계 코드 끝. 남은 일은 **내가 직접** GitHub에 올리고 Vercel에 배포하는 것
-- 순서: A 점검 SQL → B GitHub → C Vercel → D Supabase에 주소 등록 → E README에 주소 → F 배포 주소에서 확인
+- 배포 주소: https://suneung-planner-chi.vercel.app
+- GitHub: https://github.com/Monkey-D-Sungmo/suneung-planner (`git push` 하면 Vercel이 자동으로 다시 배포)
+- 완료: GitHub 업로드, Vercel 배포(환경변수 포함), Supabase URL Configuration 등록, README 배포 주소
+- 남은 일
+  1. 배포 주소에서 **F 체크리스트** 확인 (학생·보호자)
+  2. **A** 보호자 권한 점검 SQL을 아직 안 돌렸다면 실행
+  3. F 아래 **실제로 쓰기 전 정리** (테스트 기록 초기화, 임시 분량 수정)
+  4. **G** 사용법을 조카에게 보내기
+  5. README의 화면 캡처와 '어려웠던 점과 해결 방법' 채우기
+
+아래 A~E는 이미 끝낸 과정의 기록이다 (다시 배포할 때 참고).
 
 ---
 
@@ -208,7 +217,7 @@ git push
 > **수능 준비 앱 사용법**
 >
 > **처음 한 번만**
-> 1. 이 주소를 열어: (배포 주소)
+> 1. 이 주소를 열어: https://suneung-planner-chi.vercel.app
 > 2. 이메일·비밀번호로 로그인 (한 번 하면 계속 유지돼)
 > 3. 홈 화면에 추가하면 앱처럼 쓸 수 있어
 >    - 아이폰: Safari 아래 공유 버튼(□↑) → **홈 화면에 추가**

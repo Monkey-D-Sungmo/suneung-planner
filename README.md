@@ -2,7 +2,7 @@
 
 > 모의고사 8등급에서 시작하는 예비 고3이 2028학년도 수능까지 **무엇을, 언제, 얼마나** 공부할지 매일 알려 주는 웹앱
 
-**배포 주소:** https://(배포 후 Vercel 주소를 여기에 적기).vercel.app
+**배포 주소:** https://suneung-planner-chi.vercel.app
 
 <!-- 대표 화면 캡처: docs/screenshots/today.png 를 넣고 아래 줄의 주석을 풀기 -->
 <!-- ![오늘 할 일 화면](docs/screenshots/today.png) -->
