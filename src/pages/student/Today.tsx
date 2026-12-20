@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import ErrorBox from '../../components/ErrorBox'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
@@ -212,17 +213,6 @@ function TaskRow({
         {task.done ? '✓' : ''}
       </span>
     </button>
-  )
-}
-
-function ErrorBox({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-      <p>{message}</p>
-      <button onClick={onRetry} className="mt-2 font-semibold underline">
-        다시 시도
-      </button>
-    </div>
   )
 }
 

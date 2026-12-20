@@ -1,23 +1,450 @@
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../auth/context'
+import Card from '../../components/Card'
+import ErrorBox from '../../components/ErrorBox'
+import { formatShortDate } from '../../lib/date'
+import {
+  addBook,
+  deleteBook,
+  fetchBooks,
+  fetchPhases,
+  fetchTargetGrades,
+  saveTargetGrade,
+  updateBook,
+  updatePhaseDates,
+} from '../../lib/data'
+import { BOOK_SUBJECTS, BOOK_UNITS, EXAM_SUBJECTS } from '../../lib/subjects'
+import type { Book, BookInput, ExamSubject, Phase } from '../../types'
+
+type Loaded = {
+  phases: Phase[]
+  books: Book[]
+  targets: Partial<Record<ExamSubject, number>>
+}
+
+const input = 'w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base'
 
 export default function Settings() {
   const { profile, session, signOut } = useAuth()
+  const [data, setData] = useState<Loaded | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(() => {
+    Promise.all([fetchPhases(), fetchBooks(), fetchTargetGrades()])
+      .then(([phases, books, targets]) => {
+        setData({ phases, books, targets })
+        setError(null)
+      })
+      .catch((e: Error) => setError(e.message))
+  }, [])
+  useEffect(reload, [reload])
+
   return (
-    <section>
+    <section className="flex flex-col gap-4">
       <h1 className="text-xl font-bold">설정</h1>
-      <p className="mt-2 text-sm text-gray-500">4단계에서 교재·단계 수정 기능이 들어갑니다.</p>
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {!data ? (
+        !error && <p className="text-gray-500">불러오는 중…</p>
+      ) : (
+        <>
+          <PhaseSettings key={phasesKey(data.phases)} phases={data.phases} onSaved={reload} />
+          <TargetSettings targets={data.targets} onSaved={reload} />
+          <BookSettings phases={data.phases} books={data.books} onChanged={reload} />
+        </>
+      )}
 
-      <div className="mt-6 rounded-lg border border-gray-200 p-4 text-sm">
-        <p>{profile?.name}</p>
-        <p className="text-gray-500">{session?.user.email}</p>
-      </div>
-
-      <button
-        onClick={signOut}
-        className="mt-4 w-full rounded-lg border border-gray-300 py-3 text-sm"
-      >
-        로그아웃
-      </button>
+      <Card title="계정">
+        <p className="text-sm">{profile?.name}</p>
+        <p className="text-sm text-gray-500">{session?.user.email}</p>
+        <button onClick={signOut} className="mt-4 w-full rounded-xl border border-gray-300 py-3 text-sm">
+          로그아웃
+        </button>
+      </Card>
     </section>
+  )
+}
+
+function phasesKey(phases: Phase[]) {
+  return phases.map((p) => `${p.id}:${p.start_date}:${p.end_date}`).join('|')
+}
+
+/** 단계 기간 + 수능일 (마지막 단계 종료일) */
+function PhaseSettings({ phases, onSaved }: { phases: Phase[]; onSaved: () => void }) {
+  const [dates, setDates] = useState(() => phases.map((p) => ({ start: p.start_date, end: p.end_date })))
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const changed = phases.some((p, i) => p.start_date !== dates[i].start || p.end_date !== dates[i].end)
+
+  function setDate(i: number, field: 'start' | 'end', value: string) {
+    setDates((d) => d.map((x, j) => (j === i ? { ...x, [field]: value } : x)))
+    setMessage(null)
+  }
+
+  async function handleSave() {
+    for (let i = 0; i < phases.length; i++) {
+      const { start, end } = dates[i]
+      if (!start || !end) return setMessage({ ok: false, text: `${phases[i].name}: 날짜를 모두 입력해 주세요.` })
+      if (start > end)
+        return setMessage({ ok: false, text: `${phases[i].name}: 시작일이 종료일보다 늦어요.` })
+      if (i > 0 && start <= dates[i - 1].end)
+        return setMessage({
+          ok: false,
+          text: `${phases[i].name}: 앞 단계(${phases[i - 1].name}) 종료일 다음 날부터 시작해야 해요.`,
+        })
+    }
+    setSaving(true)
+    try {
+      for (let i = 0; i < phases.length; i++) {
+        if (phases[i].start_date !== dates[i].start || phases[i].end_date !== dates[i].end)
+          await updatePhaseDates(phases[i].id, dates[i].start, dates[i].end)
+      }
+      onSaved()
+    } catch (e) {
+      setMessage({ ok: false, text: (e as Error).message })
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card title="학습 단계와 수능일">
+      <ol className="flex flex-col gap-4">
+        {phases.map((p, i) => {
+          const isLast = i === phases.length - 1
+          return (
+            <li key={p.id}>
+              <p className="text-sm font-semibold">
+                {i + 1}. {p.name}
+              </p>
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <label className="text-xs text-gray-500">
+                  시작일
+                  <input
+                    type="date"
+                    value={dates[i].start}
+                    onChange={(e) => setDate(i, 'start', e.target.value)}
+                    className={`${input} mt-1`}
+                  />
+                </label>
+                <label className={`text-xs ${isLast ? 'font-semibold text-blue-700' : 'text-gray-500'}`}>
+                  {isLast ? '종료일 = 수능일' : '종료일'}
+                  <input
+                    type="date"
+                    value={dates[i].end}
+                    onChange={(e) => setDate(i, 'end', e.target.value)}
+                    className={`${input} mt-1 ${isLast ? 'border-blue-400' : ''}`}
+                  />
+                </label>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-3 text-[11px] text-gray-500">
+        기간을 바꾸면 다음에 새로 만들어지는 할 일부터 하루 분량이 다시 계산돼요.
+      </p>
+      {message && <p className={`mt-2 text-sm ${message.ok ? 'text-gray-700' : 'text-red-600'}`}>{message.text}</p>}
+      <button
+        onClick={handleSave}
+        disabled={!changed || saving}
+        className="mt-3 w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white disabled:bg-gray-300"
+      >
+        {saving ? '저장 중…' : changed ? '기간 저장' : '바뀐 내용 없음'}
+      </button>
+    </Card>
+  )
+}
+
+/** 과목별 목표 등급: 고르는 즉시 저장 */
+function TargetSettings({
+  targets,
+  onSaved,
+}: {
+  targets: Partial<Record<ExamSubject, number>>
+  onSaved: () => void
+}) {
+  const [error, setError] = useState<string | null>(null)
+  const [savedSubject, setSavedSubject] = useState<ExamSubject | null>(null)
+
+  async function handleChange(subject: ExamSubject, value: string) {
+    setError(null)
+    try {
+      await saveTargetGrade(subject, value === '' ? null : Number(value))
+      setSavedSubject(subject)
+      onSaved()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <Card title="목표 등급" aside="고르면 바로 저장돼요">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+        {EXAM_SUBJECTS.map((subject) => (
+          <li key={subject}>
+            <label className="text-xs text-gray-500">
+              {subject}
+              {savedSubject === subject && <span className="ml-1 text-gray-700">✓ 저장됨</span>}
+              <select
+                value={targets[subject]?.toString() ?? ''}
+                onChange={(e) => handleChange(subject, e.target.value)}
+                className={`${input} mt-1 bg-white`}
+              >
+                <option value="">목표 없음</option>
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
+                  <option key={g} value={g}>
+                    {g}등급
+                  </option>
+                ))}
+              </select>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+    </Card>
+  )
+}
+
+/** 교재 추가·수정·삭제 (단계별) */
+function BookSettings({
+  phases,
+  books,
+  onChanged,
+}: {
+  phases: Phase[]
+  books: Book[]
+  onChanged: () => void
+}) {
+  /** 지금 열려 있는 편집기: 교재 id, 또는 'new-단계id' */
+  const [open, setOpen] = useState<string | null>(null)
+
+  return (
+    <Card title="교재">
+      <p className="mb-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+        전체 분량은 임시값이에요. 책을 받으면 목차를 보고 실제 강 수·쪽수로 바꿔 주세요. 수능특강·수능완성은
+        책이 나오면 실제 책 이름으로 바꿔 주세요.
+      </p>
+      <div className="flex flex-col gap-6">
+        {phases.map((phase) => {
+          const phaseBooks = books.filter((b) => b.phase_id === phase.id)
+          return (
+            <div key={phase.id}>
+              <h3 className="text-sm font-semibold">
+                {phase.name}{' '}
+                <span className="font-normal text-gray-500">
+                  {formatShortDate(phase.start_date)} ~ {formatShortDate(phase.end_date)}
+                </span>
+              </h3>
+              <ul className="mt-2 flex flex-col divide-y divide-gray-100 rounded-xl border border-gray-200">
+                {phaseBooks.map((book) =>
+                  open === String(book.id) ? (
+                    <li key={book.id} className="p-3">
+                      <BookEditor
+                        book={book}
+                        phase={phase}
+                        onDone={() => {
+                          setOpen(null)
+                          onChanged()
+                        }}
+                        onCancel={() => setOpen(null)}
+                      />
+                    </li>
+                  ) : (
+                    <li key={book.id}>
+                      <button
+                        onClick={() => setOpen(String(book.id))}
+                        className="flex w-full items-center gap-2 px-3 py-3 text-left"
+                      >
+                        <span className="w-14 shrink-0 text-xs text-gray-500">{book.subject}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                          {book.title}
+                          {book.optional && (
+                            <span className="ml-1 rounded border border-gray-300 px-1 text-[10px] text-gray-600">
+                              선택
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-xs text-gray-600">
+                          {book.total}
+                          {book.unit}
+                        </span>
+                        <span className="shrink-0 text-xs text-blue-600">수정</span>
+                      </button>
+                    </li>
+                  ),
+                )}
+                <li className="p-3">
+                  {open === `new-${phase.id}` ? (
+                    <BookEditor
+                      phase={phase}
+                      onDone={() => {
+                        setOpen(null)
+                        onChanged()
+                      }}
+                      onCancel={() => setOpen(null)}
+                    />
+                  ) : (
+                    <button
+                      onClick={() => setOpen(`new-${phase.id}`)}
+                      className="w-full rounded-lg py-1.5 text-sm font-medium text-blue-600"
+                    >
+                      + 교재 추가
+                    </button>
+                  )}
+                </li>
+              </ul>
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
+
+function BookEditor({
+  book,
+  phase,
+  onDone,
+  onCancel,
+}: {
+  book?: Book
+  phase: Phase
+  onDone: () => void
+  onCancel: () => void
+}) {
+  const [form, setForm] = useState({
+    subject: book?.subject ?? BOOK_SUBJECTS[0],
+    title: book?.title ?? '',
+    total: book?.total.toString() ?? '',
+    unit: book?.unit ?? BOOK_UNITS[0],
+    optional: book?.optional ?? false,
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function handleSave() {
+    const total = Number(form.total)
+    if (!form.title.trim()) return setError('책 이름을 입력해 주세요.')
+    if (!Number.isInteger(total) || total <= 0) return setError('전체 분량은 1 이상의 숫자로 입력해 주세요.')
+    if (book && total < book.completed)
+      return setError(`이미 ${book.completed}${book.unit}를 끝냈어요. 그보다 작게 할 수 없어요.`)
+
+    const values: BookInput = {
+      phase_id: phase.id,
+      subject: form.subject,
+      title: form.title.trim(),
+      total,
+      unit: form.unit,
+      optional: form.optional,
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      if (book) await updateBook(book.id, values)
+      else await addBook(values, phase.sort_order)
+      onDone()
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!book) return
+    if (!window.confirm(`'${book.title}'을(를) 삭제할까요?\n이 교재의 진도와 할 일 기록도 함께 지워져요.`)) return
+    setBusy(true)
+    try {
+      await deleteBook(book.id)
+      onDone()
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <label className="text-xs text-gray-500">
+        책 이름
+        <input
+          value={form.title}
+          onChange={(e) => setForm({ ...form, title: e.target.value })}
+          className={`${input} mt-1`}
+          autoFocus
+        />
+      </label>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="text-xs text-gray-500">
+          과목
+          <select
+            value={form.subject}
+            onChange={(e) => setForm({ ...form, subject: e.target.value as Book['subject'] })}
+            className={`${input} mt-1 bg-white px-2`}
+          >
+            {BOOK_SUBJECTS.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs text-gray-500">
+          전체 분량
+          <input
+            inputMode="numeric"
+            value={form.total}
+            onChange={(e) => setForm({ ...form, total: e.target.value.replace(/[^0-9]/g, '') })}
+            className={`${input} mt-1`}
+          />
+        </label>
+        <label className="text-xs text-gray-500">
+          단위
+          <select
+            value={form.unit}
+            onChange={(e) => setForm({ ...form, unit: e.target.value as Book['unit'] })}
+            className={`${input} mt-1 bg-white px-2`}
+          >
+            {BOOK_UNITS.map((u) => (
+              <option key={u}>{u}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="flex items-center gap-2 py-1 text-sm">
+        <input
+          type="checkbox"
+          checked={form.optional}
+          onChange={(e) => setForm({ ...form, optional: e.target.checked })}
+          className="size-5"
+        />
+        선택 교재 (같은 과목 다음 책을 막지 않음)
+      </label>
+      {book && (
+        <p className="text-[11px] text-gray-500">
+          지금까지 {book.completed}
+          {book.unit} 끝냄
+        </p>
+      )}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex gap-2">
+        {book && (
+          <button
+            onClick={handleDelete}
+            disabled={busy}
+            className="rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-red-600"
+          >
+            삭제
+          </button>
+        )}
+        <button onClick={onCancel} disabled={busy} className="flex-1 rounded-lg border border-gray-300 py-2.5 text-sm">
+          취소
+        </button>
+        <button
+          onClick={handleSave}
+          disabled={busy}
+          className="flex-[2] rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {book ? '저장' : '추가'}
+        </button>
+      </div>
+    </div>
   )
 }

@@ -83,3 +83,29 @@ export type ExamScore = {
 
 /** 회차 + 그 회차의 과목별 점수 */
 export type MockExamWithScores = MockExam & { scores: ExamScore[] }
+
+/** target_grades: 과목별 목표 등급 (행이 없으면 목표 없음) */
+export type TargetGrade = {
+  id: number
+  student_id: string
+  subject: ExamSubject
+  grade: number
+}
+
+/** 모의고사 저장할 때 넘기는 값 (빈 칸은 null) */
+export type ScoreInput = {
+  subject: ExamSubject
+  raw_score: number | null
+  grade: number | null
+  percentile: number | null
+}
+
+export type MockExamInput = {
+  id?: number
+  name: string
+  exam_date: DateString
+  scores: ScoreInput[]
+}
+
+/** 교재 추가·수정할 때 넘기는 값 */
+export type BookInput = Pick<Book, 'phase_id' | 'subject' | 'title' | 'total' | 'unit' | 'optional'>

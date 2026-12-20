@@ -78,6 +78,15 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 이월: 지난 날짜의 못 한 일을 오늘로 옮기고 `carried_over = true`. 같은 교재 이월분은 합침. `planned_date`(처음 계획일)로 며칠째인지 계산, 3일 이상이면 안내
 - 이번 주 완료율 = 이번 주(월~일) 할 일 중 완료한 개수 비율
 
+모의고사·주간 요약·설정 (`supabase/migrations/004_target_grades.sql`):
+
+- 목표 등급은 `target_grades`(subject, grade) 테이블. 행이 없으면 목표 없음. 기본값: 국어·수학·통합사회·통합과학 5, 영어 4
+- 등급 추이는 과목별 작은 차트 6개 (`src/components/GradeTrendCharts.tsx`), y축 뒤집음(1등급 위), 목표는 회색 점선
+- 모의고사 화면은 Recharts가 커서 따로 불러옴 (`lazy`)
+- 주간 요약 계산은 `src/lib/summary.ts`: 완료율(목표 70%), 공부한 날 = 할 일을 하나라도 끝낸 날(목표 5일), 잘한 점 = 끝낸 할 일이 가장 많은 과목 + 그 주 안의 최장 연속 공부일
+- 설정: 단계 기간(마지막 단계 종료일 = 수능일), 목표 등급(고르면 바로 저장), 교재 추가·수정·삭제. 전체 분량은 끝낸 양보다 작게 못 함
+- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004
+
 ## 규칙
 
 - 학생 화면은 **휴대폰 세로 기준**, 하루 체크는 **10초 안에** 끝나야 함

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
@@ -7,11 +8,13 @@ import { homePath } from './lib/routes'
 import { isSupabaseConfigured } from './lib/supabase'
 import WeeklySummary from './pages/guardian/WeeklySummary'
 import Login from './pages/Login'
-import Exams from './pages/student/Exams'
 import Roadmap from './pages/student/Roadmap'
 import Settings from './pages/student/Settings'
 import StudentLayout from './pages/student/StudentLayout'
 import Today from './pages/student/Today'
+
+// 모의고사 화면은 그래프 라이브러리(Recharts)가 커서, 탭을 열 때 따로 불러옴
+const Exams = lazy(() => import('./pages/student/Exams'))
 
 /** 첫 화면: 로그인 여부와 역할에 따라 알맞은 곳으로 보냄 */
 function Home() {
@@ -56,7 +59,14 @@ export default function App() {
             <Route index element={<Navigate to="today" replace />} />
             <Route path="today" element={<Today />} />
             <Route path="roadmap" element={<Roadmap />} />
-            <Route path="exams" element={<Exams />} />
+            <Route
+              path="exams"
+              element={
+                <Suspense fallback={<p className="text-gray-500">불러오는 중…</p>}>
+                  <Exams />
+                </Suspense>
+              }
+            />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route

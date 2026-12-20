@@ -4,11 +4,15 @@
 
 import type {
   Book,
+  BookInput,
   BookStatus,
   DailyTaskWithBook,
   DateString,
+  ExamSubject,
+  MockExamInput,
   MockExamWithScores,
   Phase,
+  TargetGrade,
 } from '../types'
 import { appToday, diffDays } from './date'
 import { supabase } from './supabase'
@@ -112,3 +116,119 @@ export function carriedDays(task: { planned_date: DateString }, today: DateStrin
 
 /** 이월이 이 일수 이상 쌓이면 하루 분량을 줄이자고 안내 */
 export const CARRY_WARNING_DAYS = 3
+
+// ─────────────────────────────────────────────
+// 4단계: 모의고사·목표 등급·설정
+// ─────────────────────────────────────────────
+
+/** 학생 이름 (학생은 자기, 보호자는 연결된 학생) */
+export async function fetchStudentName(): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('users')
+    .select('name')
+    .eq('role', 'student')
+    .maybeSingle()
+  if (error) throw new Error(`학생 정보를 불러오지 못했습니다: ${error.message}`)
+  return data?.name ?? null
+}
+
+/** 과목별 목표 등급. 목표가 없는 과목은 빠짐 */
+export async function fetchTargetGrades(): Promise<Partial<Record<ExamSubject, number>>> {
+  const { data, error } = await supabase
+    .from('target_grades')
+    .select('id, student_id, subject, grade')
+  if (error) throw new Error(`목표 등급을 불러오지 못했습니다: ${error.message}`)
+  return Object.fromEntries((data as TargetGrade[]).map((t) => [t.subject, t.grade]))
+}
+
+/** 목표 등급 저장. grade 가 null 이면 목표 없음으로 */
+export async function saveTargetGrade(subject: ExamSubject, grade: number | null): Promise<void> {
+  const { error } =
+    grade === null
+      ? await supabase.from('target_grades').delete().eq('subject', subject)
+      : await supabase
+          .from('target_grades')
+          .upsert({ subject, grade }, { onConflict: 'student_id,subject' })
+  if (error) throw new Error(`목표 등급을 저장하지 못했습니다: ${error.message}`)
+}
+
+/** 모의고사 저장 (id 가 있으면 수정). 세 칸 모두 빈 과목은 점수를 지움. 저장된 회차 id 를 돌려줌 */
+export async function saveMockExam(input: MockExamInput): Promise<number> {
+  const exam = { name: input.name.trim(), exam_date: input.exam_date }
+  const { data, error } = input.id
+    ? await supabase.from('mock_exams').update(exam).eq('id', input.id).select('id').single()
+    : await supabase.from('mock_exams').insert(exam).select('id').single()
+  if (error) throw new Error(`모의고사를 저장하지 못했습니다: ${error.message}`)
+  const examId = (data as { id: number }).id
+
+  const isEmpty = (s: MockExamInput['scores'][number]) =>
+    s.raw_score === null && s.grade === null && s.percentile === null
+  const filled = input.scores.filter((s) => !isEmpty(s))
+  const cleared = input.scores.filter(isEmpty).map((s) => s.subject)
+
+  if (filled.length > 0) {
+    const { error: upsertError } = await supabase
+      .from('exam_scores')
+      .upsert(
+        filled.map((s) => ({ ...s, mock_exam_id: examId })),
+        { onConflict: 'mock_exam_id,subject' },
+      )
+    if (upsertError) throw new Error(`점수를 저장하지 못했습니다: ${upsertError.message}`)
+  }
+  if (cleared.length > 0) {
+    const { error: deleteError } = await supabase
+      .from('exam_scores')
+      .delete()
+      .eq('mock_exam_id', examId)
+      .in('subject', cleared)
+    if (deleteError) throw new Error(`점수를 저장하지 못했습니다: ${deleteError.message}`)
+  }
+  return examId
+}
+
+/** 모의고사 회차 삭제 (점수도 함께 지워짐) */
+export async function deleteMockExam(id: number): Promise<void> {
+  const { error } = await supabase.from('mock_exams').delete().eq('id', id)
+  if (error) throw new Error(`삭제하지 못했습니다: ${error.message}`)
+}
+
+/** 단계 기간 수정 (마지막 단계의 종료일 = 수능일) */
+export async function updatePhaseDates(
+  id: number,
+  start_date: DateString,
+  end_date: DateString,
+): Promise<void> {
+  const { error } = await supabase.from('phases').update({ start_date, end_date }).eq('id', id)
+  if (error) throw new Error(`단계 기간을 저장하지 못했습니다: ${error.message}`)
+}
+
+/** 교재 추가: 그 단계 교재들의 맨 뒤 순서로 들어감 */
+export async function addBook(input: BookInput, phaseOrder: number): Promise<void> {
+  const { data: last, error: orderError } = await supabase
+    .from('books')
+    .select('sort_order')
+    .eq('phase_id', input.phase_id)
+    .order('sort_order', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (orderError) throw new Error(`교재를 추가하지 못했습니다: ${orderError.message}`)
+  const sort_order = last ? last.sort_order + 1 : phaseOrder * 100 + 10
+  const { error } = await supabase.from('books').insert({ ...input, sort_order })
+  if (error) throw new Error(`교재를 추가하지 못했습니다: ${error.message}`)
+}
+
+/** 교재 수정 */
+export async function updateBook(id: number, patch: Partial<BookInput>): Promise<void> {
+  const { error } = await supabase.from('books').update(patch).eq('id', id)
+  if (error) {
+    if (error.message.includes('books_completed_le_total'))
+      throw new Error('전체 분량은 이미 끝낸 양보다 작을 수 없어요.')
+    throw new Error(`교재를 저장하지 못했습니다: ${error.message}`)
+  }
+}
+
+/** 교재 삭제 (그 교재의 할 일도 함께 지워짐) */
+export async function deleteBook(id: number): Promise<void> {
+  const { error } = await supabase.from('books').delete().eq('id', id)
+  if (error) throw new Error(`교재를 삭제하지 못했습니다: ${error.message}`)
+}
