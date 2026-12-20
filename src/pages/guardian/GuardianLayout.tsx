@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../auth/context'
+import MadeBy from '../../components/MadeBy'
 import TestDateBanner from '../../components/TestDateBanner'
 import { fetchStudentName } from '../../lib/data'
 
@@ -21,27 +22,27 @@ export default function GuardianLayout() {
   }, [])
 
   return (
-    <div className="mx-auto min-h-dvh max-w-4xl px-4 py-6 md:px-8">
+    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 pt-[max(env(safe-area-inset-top),24px)] pb-[max(env(safe-area-inset-bottom),24px)] md:px-10 md:pt-10">
       <TestDateBanner />
       <header className="mt-2 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold md:text-2xl">{studentName ? `${studentName}의 공부` : '공부 현황'}</h1>
-          <p className="mt-0.5 text-xs text-gray-500">읽기 전용 화면이에요</p>
+          <p className="text-caption text-ink-2">보호자 · 읽기 전용</p>
+          <h1 className="mt-0.5 text-title md:text-[24px]">{studentName ? `${studentName}의 공부` : '공부 현황'}</h1>
         </div>
-        <button onClick={signOut} className="shrink-0 text-sm text-gray-500 underline">
+        <button onClick={signOut} className="min-h-11 shrink-0 px-1 text-caption text-ink-2 underline underline-offset-2">
           로그아웃
         </button>
       </header>
 
-      <nav className="mt-4 flex gap-1 border-b border-gray-200">
+      <nav className="mt-5 flex gap-1 border-b border-line">
         {tabs.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}
             end={tab.end}
             className={({ isActive }) =>
-              `-mb-px border-b-2 px-4 py-2.5 text-sm ${
-                isActive ? 'border-blue-600 font-semibold text-blue-600' : 'border-transparent text-gray-500'
+              `-mb-px flex min-h-11 items-center border-b-2 px-4 text-body transition-colors ${
+                isActive ? 'border-main font-semibold text-main' : 'border-transparent text-ink-2'
               }`
             }
           >
@@ -50,7 +51,11 @@ export default function GuardianLayout() {
         ))}
       </nav>
 
-      <Outlet />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      <MadeBy className="mt-12" />
     </div>
   )
 }

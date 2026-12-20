@@ -5,12 +5,18 @@ import { addDays, appToday, diffDays, formatKoreanDate, formatShortDate, weekRan
 import {
   fetchBookStatuses,
   fetchDailyTasks,
+  fetchLongCarried,
   fetchMockExams,
   fetchPhases,
   fetchTargetGrades,
   findCurrentPhase,
+  type LongCarriedBook,
 } from '../../lib/data'
 import { EXAM_SUBJECTS } from '../../lib/subjects'
+import { subjectVar } from '../../lib/theme'
+import { CheckIcon, LockIcon } from '../../components/icons'
+import ProgressRing from '../../components/ProgressRing'
+import SubjectTag from '../../components/SubjectTag'
 import {
   summarizeWeek,
   TARGET_COMPLETION_RATE,
@@ -31,6 +37,7 @@ type Base = {
   books: BookStatus[]
   exams: MockExamWithScores[]
   targets: Partial<Record<ExamSubject, number>>
+  longCarried: LongCarriedBook[]
 }
 
 /** 보호자 화면: 읽기 전용 주간 요약 (PC·휴대폰 모두) */
@@ -42,9 +49,15 @@ export default function WeeklySummary() {
   const [error, setError] = useState<string | null>(null)
 
   const loadBase = useCallback(() => {
-    Promise.all([fetchPhases(), fetchBookStatuses(), fetchMockExams(), fetchTargetGrades()])
-      .then(([phases, books, exams, targets]) => {
-        setBase({ phases, books, exams, targets })
+    Promise.all([
+      fetchPhases(),
+      fetchBookStatuses(),
+      fetchMockExams(),
+      fetchTargetGrades(),
+      fetchLongCarried(appToday()),
+    ])
+      .then(([phases, books, exams, targets, longCarried]) => {
+        setBase({ phases, books, exams, targets, longCarried })
         setError(null)
       })
       .catch((e: Error) => setError(e.message))
@@ -68,24 +81,45 @@ export default function WeeklySummary() {
 
   return (
     <div>
+      {/* 이월 3일 이상 쌓인 교재 */}
+      {base && base.longCarried.length > 0 && (
+        <div role="alert" className="mt-6 rounded-[20px] border-2 border-warn bg-warn-soft p-4 md:p-5">
+          <p className="flex items-center gap-2 text-body font-bold text-warn-ink">
+            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-warn text-caption font-bold text-white">
+              !
+            </span>
+            이월 3일 이상 쌓인 교재가 있어요
+          </p>
+          <ul className="mt-2 flex flex-col gap-1 pl-8">
+            {base.longCarried.map((b) => (
+              <li key={b.title} className="flex flex-wrap items-center gap-x-2 text-caption text-ink">
+                <SubjectTag subject={b.subject} plain />
+                <span className="font-medium">{b.title}</span>
+                <span className="font-semibold text-warn-ink">{b.days}일째</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* 주 넘기기 */}
-      <nav className="mt-5 flex items-center justify-between rounded-2xl bg-gray-100 p-1.5">
+      <nav className="mt-6 flex items-center justify-between rounded-[20px] border border-line bg-card p-1.5">
         <button
           onClick={() => setWeekStart(addDays(weekStart, -7))}
-          className="rounded-xl px-4 py-2.5 text-sm font-medium active:bg-white"
+          className="min-h-11 rounded-2xl px-4 text-caption font-medium text-ink active:bg-fill"
         >
           ‹ 지난 주
         </button>
         <div className="text-center">
-          <p className="text-sm font-semibold">{isThisWeek ? '이번 주' : weekLabel(weekStart, thisWeekStart)}</p>
-          <p className="text-xs text-gray-500">
+          <p className="text-body font-semibold">{isThisWeek ? '이번 주' : weekLabel(weekStart, thisWeekStart)}</p>
+          <p className="text-caption text-ink-2">
             {formatShortDate(weekStart)} ~ {formatShortDate(addDays(weekStart, 6))}
           </p>
         </div>
         <button
           onClick={() => setWeekStart(addDays(weekStart, 7))}
           disabled={isThisWeek}
-          className="rounded-xl px-4 py-2.5 text-sm font-medium active:bg-white disabled:opacity-30"
+          className="min-h-11 rounded-2xl px-4 text-caption font-medium text-ink active:bg-fill disabled:opacity-30"
         >
           다음 주 ›
         </button>
@@ -104,7 +138,7 @@ export default function WeeklySummary() {
       )}
 
       {!base || !weekTasks ? (
-        <p className="mt-6 text-gray-500">불러오는 중…</p>
+        <p className="mt-6 text-ink-2">불러오는 중…</p>
       ) : (
         <WeekContent base={base} summary={summarizeWeek(weekTasks, weekStart)} weekStart={weekStart} />
       )}
@@ -115,18 +149,20 @@ export default function WeeklySummary() {
 function WeekContent({ base, summary, weekStart }: { base: Base; summary: WeekSummary; weekStart: string }) {
   const highlights = weekHighlights(summary)
   return (
-    <div className="mt-4 grid gap-4 md:grid-cols-2">
+    <div className="mt-4 grid gap-4 md:grid-cols-2 md:gap-5">
       <CompletionCard summary={summary} />
       <StudyDaysCard summary={summary} weekStart={weekStart} />
 
       <Card title="이번 주 잘한 점">
         {highlights.length === 0 ? (
-          <p className="text-sm text-gray-500">이번 주는 아직 끝낸 공부 기록이 없어요.</p>
+          <p className="text-body text-ink-2">이번 주는 아직 끝낸 공부 기록이 없어요.</p>
         ) : (
-          <ul className="flex flex-col gap-2 text-sm">
+          <ul className="flex flex-col gap-3 text-body">
             {highlights.map((line) => (
-              <li key={line} className="flex gap-2">
-                <span aria-hidden>👍</span>
+              <li key={line} className="flex gap-2.5">
+                <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok">
+                  <CheckIcon className="size-3.5" />
+                </span>
                 {line}
               </li>
             ))}
@@ -146,8 +182,8 @@ function WeekContent({ base, summary, weekStart }: { base: Base; summary: WeekSu
 /** 목표 대비 상태 문구 (색만으로 구분하지 않게 글자로도 표시) */
 function GoalStatus({ met, text }: { met: boolean; text: string }) {
   return (
-    <p className={`mt-2 text-sm ${met ? 'font-semibold text-gray-900' : 'text-gray-500'}`}>
-      {met ? '✓ ' : ''}
+    <p className={`mt-3 flex items-center gap-1.5 text-caption ${met ? 'font-semibold text-ok' : 'text-ink-2'}`}>
+      {met && <CheckIcon className="size-4" />}
       {text}
     </p>
   )
@@ -157,28 +193,17 @@ function CompletionCard({ summary }: { summary: WeekSummary }) {
   const met = summary.rate >= TARGET_COMPLETION_RATE
   return (
     <Card title="계획 완료율" aside={`목표 ${TARGET_COMPLETION_RATE}%`}>
-      <p className="text-4xl font-bold">
-        {summary.rate}
-        <span className="text-xl">%</span>
-      </p>
-      <p className="text-xs text-gray-500">
-        할 일 {summary.total}개 중 {summary.done}개 완료
-      </p>
-      {/* 막대 + 70% 기준선 */}
-      <div className="relative mt-4 mb-5">
-        <div className="h-3 overflow-hidden rounded-full bg-gray-200">
-          <div className="h-full rounded-full bg-blue-600" style={{ width: `${summary.rate}%` }} />
+      <div className="flex items-center gap-5">
+        <ProgressRing percent={summary.rate} color={met ? 'var(--ok)' : 'var(--main)'}>
+          <span className="text-title leading-none">{summary.rate}%</span>
+        </ProgressRing>
+        <div>
+          <p className="text-num">
+            {summary.done}
+            <span className="text-body font-medium text-ink-2"> / {summary.total}개</span>
+          </p>
+          <p className="mt-1 text-caption text-ink-2">할 일 중 끝낸 개수</p>
         </div>
-        <div
-          className="absolute -top-1 h-5 border-l-2 border-dashed border-gray-600"
-          style={{ left: `${TARGET_COMPLETION_RATE}%` }}
-        />
-        <span
-          className="absolute top-5 -translate-x-1/2 text-[11px] text-gray-600"
-          style={{ left: `${TARGET_COMPLETION_RATE}%` }}
-        >
-          목표 {TARGET_COMPLETION_RATE}%
-        </span>
       </div>
       <GoalStatus
         met={met}
@@ -198,23 +223,22 @@ function StudyDaysCard({ summary, weekStart }: { summary: WeekSummary; weekStart
   const met = summary.studyDays >= TARGET_STUDY_DAYS
   return (
     <Card title="공부한 날" aside={`목표 ${TARGET_STUDY_DAYS}일`}>
-      <p className="text-4xl font-bold">
+      <p className="text-num">
         {summary.studyDays}
-        <span className="text-xl">일</span>
-        <span className="ml-1 text-base font-normal text-gray-500">/ 7일</span>
+        <span className="text-body font-medium text-ink-2">일 / 7일</span>
       </p>
       <ol className="mt-4 grid grid-cols-7 gap-1.5">
         {summary.studiedByDay.map((studied, i) => (
           <li key={i} className="flex flex-col items-center gap-1">
             <span
-              className={`flex aspect-square w-full items-center justify-center rounded-lg text-sm ${
-                studied ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400'
+              className={`flex aspect-square w-full max-w-12 items-center justify-center rounded-xl ${
+                studied ? 'bg-main-btn text-white' : 'bg-fill text-ink-3'
               }`}
               title={formatKoreanDate(addDays(weekStart, i))}
             >
-              {studied ? '✓' : ''}
+              {studied && <CheckIcon className="size-4" />}
             </span>
-            <span className="text-[11px] text-gray-500">{'월화수목금토일'[i]}</span>
+            <span className="text-caption text-ink-2">{'월화수목금토일'[i]}</span>
           </li>
         ))}
       </ol>
@@ -237,7 +261,7 @@ function RecentExamCard({
   return (
     <Card title="최근 모의고사" aside={latest && `${latest.name} · ${formatShortDate(latest.exam_date)}`}>
       {!latest ? (
-        <p className="text-sm text-gray-500">아직 입력된 모의고사가 없어요.</p>
+        <p className="text-body text-ink-2">아직 입력된 모의고사가 없어요.</p>
       ) : (
         <ul className="grid grid-cols-3 gap-2">
           {EXAM_SUBJECTS.map((subject) => {
@@ -245,11 +269,14 @@ function RecentExamCard({
             const target = targets[subject]
             const met = grade !== null && target !== undefined && grade <= target
             return (
-              <li key={subject} className="rounded-xl bg-gray-50 p-2.5 text-center">
-                <p className="text-xs text-gray-500">{subject}</p>
-                <p className="mt-0.5 text-xl font-bold">{grade !== null ? `${grade}등급` : '-'}</p>
-                <p className="text-[11px] text-gray-500">
-                  {target !== undefined ? `목표 ${target}${met ? ' ✓' : ''}` : '목표 없음'}
+              <li key={subject} className="rounded-2xl bg-fill p-3 text-center">
+                <SubjectTag subject={subject} plain />
+                <p className="mt-1 text-title tabular-nums">
+                  {grade !== null ? grade : '-'}
+                  {grade !== null && <span className="text-caption font-medium text-ink-2">등급</span>}
+                </p>
+                <p className={`text-caption ${met ? 'font-semibold text-ok' : 'text-ink-3'}`}>
+                  {target !== undefined ? `목표 ${target}${met ? ' 달성' : ''}` : '목표 없음'}
                 </p>
               </li>
             )
@@ -271,25 +298,34 @@ function PhaseProgressCard({ phases, books }: { phases: Phase[]; books: BookStat
   })
   return (
     <Card title={`현재 단계: ${current.name}`} aside="진도는 지금 기준">
-      <p className="text-xs text-gray-500">
+      <p className="-mt-2 text-caption text-ink-2">
         {formatShortDate(current.start_date)} ~ {formatShortDate(current.end_date)}
       </p>
-      <p className="mt-1 text-sm">{current.goal}</p>
-      <ul className="mt-4 grid gap-x-6 gap-y-3 md:grid-cols-2">
+      <p className="mt-1 text-body text-ink-2">{current.goal}</p>
+      <ul className="mt-5 grid gap-x-8 gap-y-4 md:grid-cols-2">
         {shown.map((b) => {
           const percent = Math.round((b.completed / b.total) * 100)
           return (
-            <li key={b.id} className={b.unlocked ? '' : 'opacity-40'}>
-              <div className="flex items-center gap-1.5 text-sm">
-                {!b.unlocked && <span aria-label="잠김">🔒</span>}
-                <span className="shrink-0 text-xs text-gray-500">{b.subject}</span>
-                <span className="min-w-0 flex-1 truncate">{b.title}</span>
-                <span className="shrink-0 text-xs text-gray-600">{percent}%</span>
+            <li key={b.id} className={b.unlocked ? '' : 'opacity-50'}>
+              <div className="flex items-center gap-2">
+                <SubjectTag subject={b.subject} plain />
+                <span className="ml-auto shrink-0 text-caption font-semibold tabular-nums">{percent}%</span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-200">
-                <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
+              <p className="mt-1 flex items-center gap-1 text-body font-medium">
+                {!b.unlocked && (
+                  <span className="shrink-0 text-ink-3" aria-label="잠김">
+                    <LockIcon />
+                  </span>
+                )}
+                <span className="min-w-0 truncate">{b.title}</span>
+              </p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-fill">
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${percent}%`, background: b.completed >= b.total ? 'var(--ok)' : subjectVar(b.subject) }}
+                />
               </div>
-              <p className="mt-0.5 text-[11px] text-gray-500">
+              <p className="mt-1 text-caption text-ink-3">
                 {b.completed} / {b.total}
                 {b.unit}
                 {(phaseOrder.get(b.phase_id) ?? 0) < current.sort_order && ' · 지난 단계 교재'}

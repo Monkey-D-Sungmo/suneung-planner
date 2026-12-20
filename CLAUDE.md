@@ -95,6 +95,18 @@
 
 React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Recharts, Vercel 배포
 
+## 디자인
+
+차분하고 세련된 공부 앱 (토스·노션 느낌). 여백 넉넉, 색은 꼭 필요한 곳에만. 고3 남학생이 휴대폰 세로로 매일 씀 → 유치하지 않게
+
+- 색은 `src/index.css` 한 곳에서 CSS 변수로 정함 (밝은 화면 `:root`, 다크 모드 `@media (prefers-color-scheme: dark)` → 휴대폰 설정 따라감). 화면 코드는 역할 이름 클래스만 씀: `bg-bg`(아주 연한 회색 배경) `bg-card`(흰 카드) `border-line` `text-ink`/`text-ink-2`/`text-ink-3`(글자 진하기) `text-main`/`bg-main-btn`/`bg-main-soft` `ok`/`warn`/`err`(+`-soft`). Tailwind 기본 색(gray-500, blue-600 등)은 쓰지 않음
+- 메인 = 깊은 남색 `#1E3A6E` (다크 `#8EA9E8`, 버튼 `#3D5FA8`). 완료·달성 초록 `#12A150`, 이월·경고 주황 `#E8730C`, 오류 빨강 `#DC2626`
+- 과목 색 (밝은/다크): 국어 `#D94C80`/`#E0598C`, 수학 `#2563EB`/`#3F87F0`, 영어 `#A24FE8`/`#B05FE0`, 한국사 `#9A5530`/`#A85A30`, 통합사회 `#B88A0C`/`#BB9518`, 통합과학 `#0D9488`/`#1FA595`, 종합 회색. CSS `--subj-*` 와 그래프용 `src/lib/theme.ts` 값이 같아야 함. 과목은 항상 `SubjectTag`(색 점 + 이름)로 표시 — 색만으로 구분하지 않음, 글자는 과목 색으로 칠하지 않음
+- 글꼴 Pretendard (npm 패키지 `pretendard`, index.css 에서 불러옴). 글자 크기 4단계: `text-num` 32(D-day·완료율·등급 등 숫자) / `text-title` 20 / `text-body` 16 / `text-caption` 13
+- 카드: 그림자 없이 얇은 테두리 + `rounded-[20px]` (`Card` 컴포넌트). 누르는 곳은 높이 44px 이상(`min-h-11`). 버튼·입력칸 모양은 `src/lib/ui.ts`
+- 공통 조각: `Card`, `SubjectTag`, `ProgressRing`(원형 진행), `MadeBy`, `icons.tsx`(선 아이콘), `ErrorBox`
+- "만든이: 몽키D성모" (`MadeBy`): 로그인·설정·보호자 화면 맨 아래, 작은 회색 글씨
+
 ## 데이터 모델
 
 - `users`(id, 이름, 역할 student/guardian, 연결된 학생 id)
@@ -154,7 +166,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 
 - 학생 화면은 **휴대폰 세로 기준**, 하루 체크는 **10초 안에** 끝나야 함
 - 교재·단계는 코드에 박지 말고 **DB 데이터로 관리**, 설정 화면에서 고칠 수 있게
-- 이월이 3일 이상 쌓이면 하루 분량을 줄이자고 제안
+- 이월이 3일 이상 쌓이면 오늘 화면 맨 위에 주황 경고: "3일간 못하면 보호자에게 연락하세요. 작심3일 인간이 되지 맙시다." (교재 이름·며칠째 함께). 보호자 주간 요약에도 "이월 3일 이상 쌓인 교재가 있어요" 표시 (`fetchLongCarried`: 학생이 오늘 앱을 안 열었어도 지난 날짜의 못 한 할 일로 계산)
 - **MVP 기능만 만든다** ('만들지 않는 것'은 만들지 않는다)
 - 사용자는 웹 개발·리눅스 초보: **명령어마다 뜻을 설명**하고, **단계가 끝날 때마다 확인 방법을 알려 주고 멈춘다**
 - 단계가 끝날 때마다 **사용자가 직접 할 일과 확인 방법을 `docs/next.md`에도 저장**한다 (그 단계 내용으로 새로 고쳐 씀)

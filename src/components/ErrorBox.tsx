@@ -4,11 +4,11 @@ import { errorHint } from '../lib/errors'
 export default function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const hint = errorHint(message)
   return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+    <div role="alert" className="rounded-2xl border border-err/30 bg-err-soft p-4 text-caption text-err">
       {hint && <p className="font-semibold">{hint}</p>}
-      <p className={hint ? 'mt-1 text-xs text-red-600/80' : ''}>{message}</p>
+      <p className={hint ? 'mt-1 opacity-80' : ''}>{message}</p>
       {onRetry && (
-        <button onClick={onRetry} className="mt-2 font-semibold underline">
+        <button onClick={onRetry} className="mt-1 -ml-1 min-h-11 px-1 font-semibold underline underline-offset-2">
           다시 시도
         </button>
       )}

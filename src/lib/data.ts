@@ -12,6 +12,7 @@ import type {
   MockExamInput,
   MockExamWithScores,
   Phase,
+  Subject,
   TargetGrade,
 } from '../types'
 import { appToday, diffDays } from './date'
@@ -125,8 +126,38 @@ export function carriedDays(task: { planned_date: DateString }, today: DateStrin
   return diffDays(task.planned_date, today)
 }
 
-/** 이월이 이 일수 이상 쌓이면 하루 분량을 줄이자고 안내 */
+/** 이월이 이 일수 이상 쌓이면 오늘 화면 맨 위에 경고, 보호자 화면에도 표시 */
 export const CARRY_WARNING_DAYS = 3
+
+export type LongCarriedBook = { title: string; subject: Subject; days: number }
+
+/**
+ * 이월이 CARRY_WARNING_DAYS 일 이상 쌓인 교재 (보호자 화면용, 읽기만).
+ * 학생이 오늘 앱을 아직 안 열었어도 지난 날짜에 남은 "못 한" 할 일로 계산
+ */
+export async function fetchLongCarried(today: DateString): Promise<LongCarriedBook[]> {
+  const { data, error } = await supabase
+    .from('daily_tasks')
+    .select('book_id, planned_date, book:books(title, subject, completed, total)')
+    .eq('done', false)
+    .lte('task_date', today)
+  if (error) throw new Error(`이월 기록을 불러오지 못했습니다: ${error.message}`)
+  type Row = {
+    book_id: number
+    planned_date: DateString
+    book: { title: string; subject: Subject; completed: number; total: number }
+  }
+  const oldest = new Map<number, Row>()
+  for (const row of data as unknown as Row[]) {
+    if (row.book.completed >= row.book.total) continue
+    const prev = oldest.get(row.book_id)
+    if (!prev || row.planned_date < prev.planned_date) oldest.set(row.book_id, row)
+  }
+  return [...oldest.values()]
+    .map((r) => ({ title: r.book.title, subject: r.book.subject, days: diffDays(r.planned_date, today) }))
+    .filter((b) => b.days >= CARRY_WARNING_DAYS)
+    .sort((a, b) => b.days - a.days)
+}
 
 // ─────────────────────────────────────────────
 // 4단계: 모의고사·목표 등급·설정

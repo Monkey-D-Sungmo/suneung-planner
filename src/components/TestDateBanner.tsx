@@ -5,11 +5,12 @@ export default function TestDateBanner() {
   const testDate = getTestDate()
   if (!testDate) return null
   return (
-    <div className="rounded-lg bg-purple-100 px-3 py-2 text-xs text-purple-800">
-      🧪 테스트 날짜: <b>{formatKoreanDate(testDate)}</b>
-      {' · '}
-      <a href="?date=today" className="underline">
-        오늘로 돌아가기
+    <div className="flex items-center justify-between gap-2 rounded-xl bg-main-soft px-3 py-2 text-caption text-main">
+      <span>
+        테스트 날짜 <b>{formatKoreanDate(testDate)}</b>
+      </span>
+      <a href="?date=today" className="font-semibold underline underline-offset-2">
+        오늘로
       </a>
     </div>
   )

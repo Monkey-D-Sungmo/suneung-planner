@@ -1,1 +1,186 @@
 @import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+
+/*
+ * 디자인 기준 (색은 여기 한 곳에서만 정한다)
+ * - 밝은 화면 / 다크 모드 값은 아래 :root 와 @media (prefers-color-scheme: dark) 에서 바꿈
+ * - 화면 코드에서는 bg-bg, bg-card, border-line, text-ink, text-ink-2, text-main 처럼 역할 이름으로 씀
+ * - 과목 색은 --subj-* (그래프 색은 src/lib/theme.ts 에 같은 값)
+ */
+:root {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --line: #e8eaed;
+  --line-strong: #d1d6db;
+  --ink: #191f28;
+  --ink-2: #6b7684;
+  --ink-3: #9aa3ae;
+  --fill: #f2f4f6; /* 입력칸·연한 회색 바탕 */
+
+  --main: #1e3a6e; /* 메인 남색: 글자·선 */
+  --main-btn: #1e3a6e; /* 메인 버튼 바탕 */
+  --main-soft: #eef2f9; /* 메인 연한 바탕 */
+
+  --ok: #12a150;
+  --ok-soft: #e8f6ee;
+  --warn: #e8730c;
+  --warn-ink: #b45309; /* 주황 글자 (읽기 쉬운 진한 주황) */
+  --warn-soft: #fff4e8;
+  --err: #dc2626;
+  --err-soft: #fdecec;
+
+  --subj-kor: #d94c80;
+  --subj-math: #2563eb;
+  --subj-eng: #a24fe8;
+  --subj-hist: #9a5530;
+  --subj-soc: #b88a0c;
+  --subj-sci: #0d9488;
+  --subj-all: #6b7684;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #101216;
+    --card: #1a1e24;
+    --line: #2b3038;
+    --line-strong: #3a4049;
+    --ink: #eceef1;
+    --ink-2: #a3abb6;
+    --ink-3: #6f7884;
+    --fill: #22272e;
+
+    --main: #8ea9e8;
+    --main-btn: #3d5fa8;
+    --main-soft: #1e2840;
+
+    --ok: #34c77b;
+    --ok-soft: #15291f;
+    --warn: #f59e42;
+    --warn-ink: #f8b26a;
+    --warn-soft: #2c2114;
+    --err: #f26b6b;
+    --err-soft: #2e1a1c;
+
+    --subj-kor: #e0598c;
+    --subj-math: #3f87f0;
+    --subj-eng: #b05fe0;
+    --subj-hist: #a85a30;
+    --subj-soc: #bb9518;
+    --subj-sci: #1fa595;
+    --subj-all: #8b95a1;
+  }
+}
+
+@theme inline {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
+    "Noto Sans KR", sans-serif;
+
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-fill: var(--fill);
+  --color-main: var(--main);
+  --color-main-btn: var(--main-btn);
+  --color-main-soft: var(--main-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-err: var(--err);
+  --color-err-soft: var(--err-soft);
+}
+
+/* 글자 크기 4단계: 숫자 32 / 제목 20 / 본문 16 / 보조 13 */
+@utility text-num {
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+@utility text-title {
+  font-size: 20px;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+@utility text-body {
+  font-size: 16px;
+  line-height: 1.5;
+}
+@utility text-caption {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+  }
+  body {
+    @apply font-sans text-body;
+  }
+  input,
+  select,
+  textarea {
+    color: var(--ink);
+  }
+  input::placeholder {
+    color: var(--ink-3);
+  }
+  :focus-visible {
+    outline: 2px solid var(--main);
+    outline-offset: 2px;
+  }
+}
+
+/* 체크 애니메이션 */
+@keyframes check-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rise-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@utility animate-check-pop {
+  animation: check-pop 280ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@utility animate-rise-in {
+  animation: rise-in 360ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

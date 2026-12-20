@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import ErrorBox from '../../components/ErrorBox'
+import { CheckIcon } from '../../components/icons'
+import ProgressRing from '../../components/ProgressRing'
+import SubjectTag from '../../components/SubjectTag'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
@@ -85,9 +88,9 @@ export default function Today() {
 
   if (!data) {
     return (
-      <section>
+      <section className="flex flex-col gap-4">
         <TestDateBanner />
-        {error ? <ErrorBox message={error} onRetry={reload} /> : <p className="text-gray-500">불러오는 중…</p>}
+        {error ? <ErrorBox message={error} onRetry={reload} /> : <p className="text-ink-2">불러오는 중…</p>}
       </section>
     )
   }
@@ -97,7 +100,10 @@ export default function Today() {
   const weekDone = weekTasks.filter((t) => t.done).length
   const weekRate = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0
   const todayDone = todayTasks.filter((t) => t.done).length
+  const allDone = todayTasks.length > 0 && todayDone === todayTasks.length
 
+  const carried = todayTasks.filter((t) => t.carried_over)
+  const fresh = todayTasks.filter((t) => !t.carried_over)
   const longCarried = todayTasks.filter(
     (t) => t.carried_over && !t.done && carriedDays(t, today) >= CARRY_WARNING_DAYS,
   )
@@ -106,59 +112,93 @@ export default function Today() {
     <section className="flex flex-col gap-5">
       <TestDateBanner />
 
-      {/* 위쪽: D-day, 이번 주 완료율 */}
-      <header className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-blue-600 p-4 text-white">
-          <p className="text-xs opacity-80">수능까지</p>
-          <p className="mt-1 text-3xl font-bold">{ddayLabel(dday)}</p>
+      {/* 이월 3일 이상 경고 */}
+      {longCarried.length > 0 && (
+        <div role="alert" className="rounded-[20px] border-2 border-warn bg-warn-soft p-4">
+          <p className="flex items-center gap-2 text-body font-bold text-warn-ink">
+            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-warn text-caption font-bold text-white">
+              !
+            </span>
+            3일간 못하면 보호자에게 연락하세요.
+          </p>
+          <p className="mt-1 pl-8 text-body font-semibold text-ink">작심3일 인간이 되지 맙시다.</p>
+          <p className="mt-2 pl-8 text-caption text-ink-2">
+            {longCarried.map((t) => `${t.book.title} (${carriedDays(t, today)}일째)`).join(', ')}
+          </p>
         </div>
-        <div className="rounded-2xl bg-gray-100 p-4">
-          <p className="text-xs text-gray-500">이번 주 완료율</p>
-          <p className="mt-1 text-3xl font-bold">{weekRate}%</p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-200">
-            <div className="h-full bg-blue-600" style={{ width: `${weekRate}%` }} />
-          </div>
+      )}
+
+      {/* D-day + 이번 주 완료율 */}
+      <header className="flex items-center justify-between gap-4 rounded-[20px] border border-line bg-card p-5">
+        <div>
+          <p className="text-caption text-ink-2">수능까지</p>
+          <p className="mt-1 text-num text-main">{ddayLabel(dday)}</p>
+          <p className="mt-2 text-caption text-ink-2">{formatKoreanDate(today)}</p>
         </div>
+        <ProgressRing percent={weekRate}>
+          <span className="text-title leading-none">{weekRate}%</span>
+          <span className="mt-1 text-caption text-ink-2">이번 주</span>
+        </ProgressRing>
       </header>
 
       <div className="flex items-baseline justify-between">
-        <h1 className="text-xl font-bold">{formatKoreanDate(today)}</h1>
-        <p className="text-sm text-gray-500">
-          {todayDone} / {todayTasks.length} 완료
+        <h1 className="text-title">오늘 할 일</h1>
+        <p className="text-caption text-ink-2">
+          <b className="text-ink">{todayDone}</b> / {todayTasks.length} 완료
         </p>
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
 
-      {/* 이월 3일 이상 안내 */}
-      {longCarried.length > 0 && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-semibold">
-            이월이 {Math.max(...longCarried.map((t) => carriedDays(t, today)))}일째 쌓였어요
-          </p>
-          <p className="mt-1">
-            {longCarried.map((t) => t.book.title).join(', ')}
-            {' — '}하루 분량을 줄여 보는 건 어때요? 설정에서 교재 분량이나 단계 종료일을 조정할 수
-            있어요.
-          </p>
+      {allDone && (
+        <div className="animate-rise-in flex items-center gap-3 rounded-[20px] bg-ok-soft p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ok text-white">
+            <CheckIcon />
+          </span>
+          <div>
+            <p className="text-body font-semibold text-ink">오늘 할 일 끝! 수고했어요</p>
+            <p className="text-caption text-ink-2">내일도 이렇게만 하면 돼요.</p>
+          </div>
         </div>
       )}
 
-      {/* 체크리스트: 줄 전체가 버튼 */}
       {todayTasks.length === 0 ? (
-        <p className="rounded-xl bg-gray-50 p-6 text-center text-gray-500">
-          오늘 할 일이 없어요. 🎉
+        <p className="rounded-[20px] border border-dashed border-line-strong p-8 text-center text-body text-ink-2">
+          오늘은 할 일이 없어요.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2.5">
-          {todayTasks.map((task) => (
-            <li key={task.id}>
-              <TaskRow task={task} today={today} onToggle={() => toggle(task)} />
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-5">
+          {carried.length > 0 && (
+            <TaskGroup title="밀린 일" note="먼저 끝내요">
+              {carried.map((task) => (
+                <TaskRow key={task.id} task={task} today={today} onToggle={() => toggle(task)} />
+              ))}
+            </TaskGroup>
+          )}
+          {fresh.length > 0 && (
+            <TaskGroup title={carried.length > 0 ? '오늘 분량' : undefined}>
+              {fresh.map((task) => (
+                <TaskRow key={task.id} task={task} today={today} onToggle={() => toggle(task)} />
+              ))}
+            </TaskGroup>
+          )}
+        </div>
       )}
     </section>
+  )
+}
+
+function TaskGroup({ title, note, children }: { title?: string; note?: string; children: ReactNode }) {
+  return (
+    <div>
+      {title && (
+        <p className="mb-2 flex items-baseline gap-2 px-1 text-caption font-semibold text-ink-2">
+          {title}
+          {note && <span className="font-normal text-ink-3">{note}</span>}
+        </p>
+      )}
+      <ul className="flex flex-col gap-2.5">{children}</ul>
+    </div>
   )
 }
 
@@ -173,46 +213,40 @@ function TaskRow({
 }) {
   const days = carriedDays(task, today)
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={task.done}
-      className={`flex min-h-18 w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition-colors active:scale-[0.99] ${
-        task.done
-          ? 'border-green-200 bg-green-50'
-          : task.carried_over
-            ? 'border-amber-300 bg-white'
-            : 'border-gray-200 bg-white'
-      }`}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 text-xs">
-          {task.carried_over && (
-            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
-              이월{days > 0 ? ` · ${days}일째` : ''}
-            </span>
-          )}
-          <span className="text-gray-500">{task.book.subject}</span>
-        </div>
-        <p
-          className={`mt-0.5 truncate font-medium ${task.done ? 'text-gray-400 line-through' : ''}`}
-        >
-          {task.book.title}
-        </p>
-      </div>
-      <span className={`shrink-0 text-lg font-bold ${task.done ? 'text-gray-400' : ''}`}>
-        {task.amount}
-        {task.book.unit}
-      </span>
-      <span
-        aria-hidden
-        className={`flex size-10 shrink-0 items-center justify-center rounded-full border-2 text-xl ${
-          task.done ? 'border-green-500 bg-green-500 text-white' : 'border-gray-300'
+    <li>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={task.done}
+        className={`flex min-h-[72px] w-full items-center gap-3 rounded-[18px] border bg-card px-4 py-3 text-left transition-all duration-200 active:scale-[0.985] ${
+          task.done ? 'border-line' : task.carried_over ? 'border-2 border-warn' : 'border-line'
         }`}
       >
-        {task.done ? '✓' : ''}
-      </span>
-    </button>
+        <div className={`min-w-0 flex-1 transition-opacity duration-200 ${task.done ? 'opacity-45' : ''}`}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <SubjectTag subject={task.book.subject} plain />
+            {task.carried_over && (
+              <span className="text-caption font-semibold text-warn-ink">이월{days > 0 ? ` · ${days}일째` : ''}</span>
+            )}
+          </div>
+          <p className={`mt-1 truncate text-body font-medium ${task.done ? 'line-through' : ''}`}>{task.book.title}</p>
+        </div>
+        <span
+          className={`shrink-0 text-title tabular-nums transition-opacity duration-200 ${task.done ? 'opacity-40' : ''}`}
+        >
+          {task.amount}
+          <span className="ml-0.5 text-caption font-medium text-ink-2">{task.book.unit}</span>
+        </span>
+        <span
+          aria-hidden
+          className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-200 ${
+            task.done ? 'border-ok bg-ok text-white' : 'border-line-strong'
+          }`}
+        >
+          {task.done && <CheckIcon className="animate-check-pop" />}
+        </span>
+      </button>
+    </li>
   )
 }
 

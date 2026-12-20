@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import ErrorBox from '../../components/ErrorBox'
+import { CheckIcon, LockIcon } from '../../components/icons'
+import SubjectTag from '../../components/SubjectTag'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, formatShortDate } from '../../lib/date'
 import { fetchBookStatuses, fetchBookTargets, fetchPhases, findCurrentPhase } from '../../lib/data'
+import { subjectVar } from '../../lib/theme'
+import { emptyClass } from '../../lib/ui'
 import type { BookStatus, DateString, Phase } from '../../types'
 
 type Loaded = {
@@ -33,63 +37,77 @@ export default function Roadmap() {
   useEffect(reload, [reload])
 
   if (error) return <ErrorBox message={error} onRetry={reload} />
-  if (!data) return <p className="text-gray-500">불러오는 중…</p>
+  if (!data) return <p className="text-ink-2">불러오는 중…</p>
 
   const { phases, books, targets, currentId } = data
   const currentOrder = phases.find((p) => p.id === currentId)?.sort_order ?? 0
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-5">
       <TestDateBanner />
-      <h1 className="text-xl font-bold">로드맵</h1>
+      <h1 className="text-title">로드맵</h1>
 
       {phases.length === 0 && (
-        <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500">
-          아직 학습 단계가 없어요. Supabase에서 seed_study.sql을 실행했는지 확인해 주세요.
-        </p>
+        <p className={emptyClass}>아직 학습 단계가 없어요. Supabase에서 seed_study.sql을 실행했는지 확인해 주세요.</p>
       )}
 
-      <ol className="flex flex-col gap-4">
+      {/* 세로 타임라인: 왼쪽 점과 선 */}
+      <ol className="relative">
         {phases.map((phase, i) => {
           const isCurrent = phase.id === currentId
           const isPast = phase.sort_order < currentOrder
+          const isLast = i === phases.length - 1
           const phaseBooks = books.filter((b) => b.phase_id === phase.id)
           return (
-            <li
-              key={phase.id}
-              className={`rounded-2xl border-2 p-4 ${
-                isCurrent ? 'border-blue-600 bg-blue-50/50' : 'border-gray-200'
-              } ${isPast ? 'opacity-70' : ''}`}
-            >
-              <div className="flex items-center gap-2">
+            <li key={phase.id} className="relative flex gap-4 pb-6">
+              {/* 선 */}
+              {!isLast && (
                 <span
-                  className={`flex size-7 items-center justify-center rounded-full text-sm font-bold ${
-                    isCurrent ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-600'
-                  }`}
-                >
-                  {i + 1}
-                </span>
-                <h2 className="text-lg font-bold">{phase.name}</h2>
-                {isCurrent && (
-                  <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">
-                    지금
-                  </span>
+                  aria-hidden
+                  className={`absolute top-8 bottom-0 left-[13px] w-0.5 ${isPast ? 'bg-ok' : 'bg-line'}`}
+                />
+              )}
+              {/* 점 */}
+              <span
+                aria-hidden
+                className={`relative z-[1] mt-1 flex size-7 shrink-0 items-center justify-center rounded-full text-caption font-bold ${
+                  isCurrent
+                    ? 'bg-main-btn text-white ring-4 ring-main-soft'
+                    : isPast
+                      ? 'bg-ok text-white'
+                      : 'border-2 border-line-strong bg-card text-ink-3'
+                }`}
+              >
+                {isPast ? <CheckIcon className="size-4" /> : i + 1}
+              </span>
+
+              <div
+                className={`min-w-0 flex-1 rounded-[20px] border bg-card p-5 ${
+                  isCurrent ? 'border-2 border-main' : 'border-line'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <h2 className={`text-title ${isPast ? 'text-ink-2' : ''}`}>{phase.name}</h2>
+                  {isCurrent && (
+                    <span className="rounded-full bg-main-btn px-2 py-0.5 text-caption font-semibold text-white">지금</span>
+                  )}
+                  {isPast && <span className="text-caption text-ok">지난 단계</span>}
+                </div>
+                <p className="mt-0.5 text-caption text-ink-2">
+                  {formatShortDate(phase.start_date)} ~ {formatShortDate(phase.end_date)}
+                </p>
+                <p className="mt-2 text-body text-ink-2">{phase.goal}</p>
+
+                {phaseBooks.length === 0 ? (
+                  <p className="mt-4 text-caption text-ink-2">이 단계에 교재가 없어요. 설정에서 추가할 수 있어요.</p>
+                ) : (
+                  <ul className="mt-5 flex flex-col gap-4">
+                    {phaseBooks.map((book) => (
+                      <BookProgress key={book.id} book={book} target={targets.get(book.id)} />
+                    ))}
+                  </ul>
                 )}
               </div>
-              <p className="mt-1 text-xs text-gray-500">
-                {formatShortDate(phase.start_date)} ~ {formatShortDate(phase.end_date)}
-              </p>
-              <p className="mt-2 text-sm">{phase.goal}</p>
-
-              {phaseBooks.length === 0 ? (
-                <p className="mt-4 text-sm text-gray-500">이 단계에 교재가 없어요. 설정에서 추가할 수 있어요.</p>
-              ) : (
-                <ul className="mt-4 flex flex-col gap-3">
-                  {phaseBooks.map((book) => (
-                    <BookProgress key={book.id} book={book} target={targets.get(book.id)} />
-                  ))}
-                </ul>
-              )}
             </li>
           )
         })}
@@ -103,30 +121,39 @@ function BookProgress({ book, target }: { book: BookStatus; target?: DateString 
   const finished = book.completed >= book.total
   const locked = !book.unlocked
   return (
-    <li className={locked ? 'opacity-40' : ''}>
-      <div className="flex items-center gap-1.5 text-sm">
-        {locked && <span aria-label="잠김">🔒</span>}
-        <span className="shrink-0 text-xs text-gray-500">{book.subject}</span>
-        <span className="min-w-0 flex-1 truncate font-medium">{book.title}</span>
+    <li className={locked ? 'opacity-50' : ''}>
+      <div className="flex items-center gap-2">
+        <SubjectTag subject={book.subject} plain />
         {book.optional && (
-          <span className="shrink-0 rounded border border-gray-300 px-1 text-[10px] text-gray-600">
-            선택
-          </span>
+          <span className="rounded-md border border-line-strong px-1.5 text-caption text-ink-2">선택</span>
         )}
-      </div>
-      <div className="mt-1 flex items-center gap-2">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-200">
-          <div
-            className={`h-full rounded-full ${finished ? 'bg-green-500' : 'bg-blue-600'}`}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-        <span className="w-24 shrink-0 text-right text-xs text-gray-600">
-          {finished ? '완료 ✓' : `${book.completed} / ${book.total}${book.unit}`}
+        <span className="ml-auto shrink-0 text-caption text-ink-2 tabular-nums">
+          {finished ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-ok">
+              <CheckIcon className="size-4" />
+              완료
+            </span>
+          ) : (
+            `${book.completed} / ${book.total}${book.unit}`
+          )}
         </span>
       </div>
+      <p className="mt-1 flex items-center gap-1 text-body font-medium">
+        {locked && (
+          <span className="shrink-0 text-ink-3" aria-label="잠김">
+            <LockIcon />
+          </span>
+        )}
+        <span className="min-w-0 truncate">{book.title}</span>
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-fill">
+        <div
+          className="h-full rounded-full transition-[width] duration-500"
+          style={{ width: `${percent}%`, background: finished ? 'var(--ok)' : subjectVar(book.subject) }}
+        />
+      </div>
       {!finished && (
-        <p className="mt-0.5 flex justify-between gap-2 text-[11px] text-gray-500">
+        <p className="mt-1 flex justify-between gap-2 text-caption text-ink-3">
           <span>{locked ? '같은 과목 앞 교재를 끝내면 열려요' : ''}</span>
           {target && <span className="shrink-0">목표 ~{formatMonthDay(target)}</span>}
         </p>

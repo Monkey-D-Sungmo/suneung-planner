@@ -9,12 +9,8 @@ import {
   YAxis,
 } from 'recharts'
 import { EXAM_SUBJECTS } from '../lib/subjects'
+import { CHART_COLORS, subjectHex, useColorMode } from '../lib/theme'
 import type { ExamSubject, MockExamWithScores } from '../types'
-
-// 차트 색: 선 하나짜리 작은 차트 여러 개라 파란색 하나만 사용
-const SERIES = '#257de0'
-const TEXT_SECONDARY = '#666666'
-const GRID = '#e5e7eb'
 
 type Point = {
   name: string
@@ -34,7 +30,7 @@ export default function GradeTrendCharts({
 }) {
   const sorted = [...exams].sort((a, b) => a.exam_date.localeCompare(b.exam_date))
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-6">
       {EXAM_SUBJECTS.map((subject) => {
         const points: Point[] = sorted.flatMap((exam) => {
           const score = exam.scores.find((s) => s.subject === subject)
@@ -72,62 +68,74 @@ function SubjectChart({
   target: number | null
 }) {
   const latest = points.at(-1)
+  const mode = useColorMode()
+  const c = CHART_COLORS[mode]
+  const series = subjectHex(subject, mode)
   return (
     <figure className="min-w-0">
-      <figcaption className="flex items-baseline justify-between text-xs">
-        <span className="text-sm font-semibold text-gray-900">{subject}</span>
-        <span className="text-gray-500">
-          {latest ? `최근 ${latest.grade}등급` : '기록 없음'}
-          {target !== null && ` · 목표 ${target}`}
-        </span>
+      <figcaption className="flex items-center gap-1.5">
+        <span aria-hidden className="size-2 rounded-full" style={{ background: series }} />
+        <span className="text-caption font-semibold text-ink">{subject}</span>
       </figcaption>
-      <div className="mt-1 h-36">
+      <p className="mt-1 text-ink">
+        {latest ? (
+          <>
+            <span className="text-title tabular-nums">{latest.grade}</span>
+            <span className="text-caption text-ink-2">등급</span>
+          </>
+        ) : (
+          <span className="text-caption text-ink-3">기록 없음</span>
+        )}
+        {target !== null && <span className="ml-1.5 text-caption text-ink-3">목표 {target}</span>}
+      </p>
+      <div className="mt-1 h-32">
         {points.length === 0 ? (
-          <div className="flex h-full items-center justify-center rounded-lg bg-gray-50 text-xs text-gray-400">
-            등급을 입력하면 그래프가 그려져요
+          <div className="flex h-full items-center justify-center rounded-xl bg-fill px-2 text-center text-caption text-ink-3">
+            등급을 입력하면 그려져요
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -28 }}>
-              <CartesianGrid vertical={false} stroke={GRID} />
+              <CartesianGrid vertical={false} stroke={c.grid} />
               <XAxis
                 dataKey="month"
-                tick={{ fontSize: 10, fill: TEXT_SECONDARY }}
+                tick={{ fontSize: 11, fill: c.axis }}
                 tickLine={false}
-                axisLine={{ stroke: GRID }}
+                axisLine={{ stroke: c.grid }}
                 interval="preserveStartEnd"
               />
               <YAxis
                 reversed
                 domain={[1, 9]}
                 ticks={[1, 3, 5, 7, 9]}
+                interval={0}
                 allowDecimals={false}
-                tick={{ fontSize: 10, fill: TEXT_SECONDARY }}
+                tick={{ fontSize: 11, fill: c.axis }}
                 tickLine={false}
                 axisLine={false}
               />
               {target !== null && (
                 <ReferenceLine
                   y={target}
-                  stroke={TEXT_SECONDARY}
+                  stroke={c.target}
                   strokeWidth={1.5}
-                  strokeDasharray="6 4"
+                  strokeDasharray="4 4"
                   label={{
                     value: `목표 ${target}`,
                     position: 'insideTopLeft',
-                    fontSize: 10,
-                    fill: TEXT_SECONDARY,
+                    fontSize: 11,
+                    fill: c.axis,
                   }}
                 />
               )}
-              <Tooltip content={<PointTooltip />} cursor={{ stroke: GRID }} />
+              <Tooltip content={<PointTooltip />} cursor={{ stroke: c.grid }} />
               <Line
                 type="linear"
                 dataKey="grade"
-                stroke={SERIES}
+                stroke={series}
                 strokeWidth={2}
-                dot={{ r: 4, fill: SERIES, stroke: '#ffffff', strokeWidth: 2 }}
-                activeDot={{ r: 6, fill: SERIES, stroke: '#ffffff', strokeWidth: 2 }}
+                dot={{ r: 4, fill: series, stroke: c.card, strokeWidth: 2 }}
+                activeDot={{ r: 6, fill: series, stroke: c.card, strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             </LineChart>
@@ -142,11 +150,11 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   if (!active || !payload?.length) return null
   const p = payload[0].payload
   return (
-    <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs shadow-sm">
-      <p className="font-semibold text-gray-900">{p.name}</p>
-      <p className="text-gray-700">{p.grade}등급</p>
+    <div className="rounded-xl border border-line bg-card px-3 py-2 text-caption">
+      <p className="font-semibold text-ink">{p.name}</p>
+      <p className="text-ink">{p.grade}등급</p>
       {(p.raw !== null || p.percentile !== null) && (
-        <p className="text-gray-500">
+        <p className="text-ink-2">
           {p.raw !== null && `원점수 ${p.raw}`}
           {p.raw !== null && p.percentile !== null && ' · '}
           {p.percentile !== null && `백분위 ${p.percentile}`}

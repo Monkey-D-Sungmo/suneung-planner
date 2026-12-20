@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { aladinSearchUrl, fetchBooks, fetchPhases, setBookPurchased } from '../lib/data'
 import type { Book, Phase } from '../types'
+import { btnSmall, emptyClass } from '../lib/ui'
 import ErrorBox from './ErrorBox'
+import { CheckIcon, ExternalIcon } from './icons'
+import SubjectTag from './SubjectTag'
 
 type Loaded = { phases: Phase[]; books: Book[] }
-
-const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
 /**
  * 사야 할 교재 목록 (단계별 카드).
@@ -40,7 +41,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   }
 
   if (!data) {
-    return error ? <ErrorBox message={error} onRetry={reload} /> : <p className="text-gray-500">불러오는 중…</p>
+    return error ? <ErrorBox message={error} onRetry={reload} /> : <p className="text-ink-2">불러오는 중…</p>
   }
 
   const { phases, books } = data
@@ -51,27 +52,31 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   const total = priced.reduce((sum, b) => sum + (b.price ?? 0), 0)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       {/* 맨 위 요약 */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl bg-blue-600 p-4 text-white">
-          <p className="text-xs opacity-80">아직 안 산 책</p>
-          <p className="mt-1 text-3xl font-bold">{notBought.length}권</p>
-          {optionalCount > 0 && <p className="mt-1 text-xs opacity-80">선택 교재 {optionalCount}권 포함</p>}
+      <div className="grid grid-cols-2 divide-x divide-line rounded-[20px] border border-line bg-card py-5">
+        <div className="px-5">
+          <p className="text-caption text-ink-2">아직 안 산 책</p>
+          <p className="mt-1 text-num">
+            {notBought.length}
+            <span className="ml-0.5 text-body font-semibold">권</span>
+          </p>
+          {optionalCount > 0 && <p className="mt-1 text-caption text-ink-3">선택 교재 {optionalCount}권 포함</p>}
         </div>
-        <div className="rounded-2xl bg-gray-100 p-4">
-          <p className="text-xs text-gray-500">안 산 책 정가 합계</p>
-          <p className="mt-1 text-2xl font-bold">{won(total)}</p>
-          {unknownPrice > 0 && <p className="mt-1 text-xs text-gray-500">가격 모르는 {unknownPrice}권 빼고</p>}
+        <div className="px-5">
+          <p className="text-caption text-ink-2">정가 합계</p>
+          <p className="mt-1 text-num">
+            {total.toLocaleString('ko-KR')}
+            <span className="ml-0.5 text-body font-semibold">원</span>
+          </p>
+          {unknownPrice > 0 && <p className="mt-1 text-caption text-ink-3">가격 모르는 {unknownPrice}권 빼고</p>}
         </div>
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
 
       {books.length === 0 && (
-        <p className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-500">
-          아직 교재가 없어요.{readOnly ? '' : ' 설정에서 추가할 수 있어요.'}
-        </p>
+        <p className={emptyClass}>아직 교재가 없어요.{readOnly ? '' : ' 설정에서 추가할 수 있어요.'}</p>
       )}
 
       {/* 단계별 묶음 */}
@@ -81,10 +86,10 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
         const bought = phaseBooks.filter((b) => b.purchased).length
         return (
           <section key={phase.id}>
-            <div className="mb-2 flex items-baseline justify-between">
-              <h2 className="text-lg font-bold">{phase.name}</h2>
-              <p className="text-xs text-gray-500">
-                {phaseBooks.length}권 중 {bought}권 삼
+            <div className="mb-3 flex items-baseline justify-between px-1">
+              <h2 className="text-title">{phase.name}</h2>
+              <p className="text-caption text-ink-2">
+                {bought} / {phaseBooks.length}권 삼
               </p>
             </div>
             <ul className="flex flex-col gap-2.5">
@@ -104,62 +109,64 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
 function BookCard({ book, readOnly, onToggle }: { book: Book; readOnly: boolean; onToggle: () => void }) {
   const upcoming = book.release_note !== null && book.release_note.trim() !== ''
   return (
-    <article
-      className={`rounded-2xl border-2 p-4 ${
-        book.purchased ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-white'
-      } ${upcoming && !book.purchased ? 'opacity-55' : ''}`}
-    >
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700">{book.subject}</span>
-        {book.optional && (
-          <span className="rounded border border-gray-300 px-1.5 py-0.5 text-gray-600">선택</span>
-        )}
+    <article className="flex gap-3 rounded-[18px] border border-line bg-card p-4">
+      {/* 샀음 체크 */}
+      {readOnly ? (
         <span
-          className={`ml-auto rounded px-1.5 py-0.5 ${
-            upcoming ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'
+          role="img"
+          aria-label={book.purchased ? '샀음' : '아직 안 삼'}
+          className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border-2 ${
+            book.purchased ? 'border-ok bg-ok text-white' : 'border-line-strong'
           }`}
         >
-          {upcoming ? book.release_note : '판매 중'}
+          {book.purchased && <CheckIcon className="size-4" />}
         </span>
-      </div>
-
-      <h3 className="mt-2 leading-snug font-semibold">{book.title}</h3>
-      <p className="mt-1 text-sm text-gray-600">
-        {book.total}
-        {book.unit} · {book.price !== null ? won(book.price) : '가격 미정'}
-      </p>
-
-      <div className="mt-3 flex gap-2">
-        {readOnly ? (
-          <span
-            className={`flex flex-1 items-center justify-center rounded-xl py-2.5 text-sm font-medium ${
-              book.purchased ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'
-            }`}
-          >
-            {book.purchased ? '샀음 ✓' : '아직 안 삼'}
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-pressed={book.purchased}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-xl border-2 py-2.5 text-sm font-semibold ${
-              book.purchased ? 'border-green-500 bg-green-500 text-white' : 'border-gray-300 bg-white text-gray-700'
-            }`}
-          >
-            <span aria-hidden>{book.purchased ? '✓' : '☐'}</span>
-            샀음
-          </button>
-        )}
-        <a
-          href={aladinSearchUrl(book.title)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex flex-1 items-center justify-center rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white"
+      ) : (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-pressed={book.purchased}
+          aria-label={`${book.title} 샀음`}
+          className="-m-2 flex size-11 shrink-0 items-start justify-center p-2"
         >
-          구매 링크 ↗
-        </a>
+          <span
+            className={`flex size-7 items-center justify-center rounded-lg border-2 transition-colors duration-200 ${
+              book.purchased ? 'border-ok bg-ok text-white' : 'border-line-strong bg-card'
+            }`}
+          >
+            {book.purchased && <CheckIcon className="animate-check-pop size-4" />}
+          </span>
+        </button>
+      )}
+
+      <div className={`min-w-0 flex-1 ${upcoming && !book.purchased ? 'opacity-50' : ''}`}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <SubjectTag subject={book.subject} />
+          {book.optional && (
+            <span className="rounded-full border border-line-strong px-2 py-0.5 text-caption text-ink-2">선택</span>
+          )}
+          {book.purchased && <span className="text-caption font-semibold text-ok">샀음</span>}
+        </div>
+        <h3 className={`mt-2 text-body leading-snug font-semibold ${book.purchased ? 'text-ink-2' : ''}`}>
+          {book.title}
+        </h3>
+        <p className="mt-1 text-caption text-ink-2">
+          {book.total}
+          {book.unit} · {book.price !== null ? `${book.price.toLocaleString('ko-KR')}원` : '가격 미정'} ·{' '}
+          <span className={upcoming ? 'font-semibold text-warn-ink' : ''}>{upcoming ? book.release_note : '판매 중'}</span>
+        </p>
       </div>
+
+      <a
+        href={aladinSearchUrl(book.title)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${book.title} 알라딘에서 찾기`}
+        className={`${btnSmall} shrink-0 gap-1 self-center px-3`}
+      >
+        구매
+        <ExternalIcon />
+      </a>
     </article>
   )
 }

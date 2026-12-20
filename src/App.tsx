@@ -21,9 +21,9 @@ import Today from './pages/student/Today'
 const Exams = lazy(() =>
   import('./pages/student/Exams').catch(() => ({
     default: () => (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+      <div className="rounded-2xl border border-err/30 bg-err-soft p-4 text-caption text-err">
         <p>화면을 불러오지 못했어요. 앱이 새 버전으로 바뀌었거나 인터넷이 끊겼을 수 있어요.</p>
-        <button onClick={() => location.reload()} className="mt-2 font-semibold underline">
+        <button onClick={() => location.reload()} className="mt-2 min-h-11 font-semibold underline">
           새로고침
         </button>
       </div>
@@ -49,11 +49,11 @@ export default function App() {
   if (!isSupabaseConfigured) {
     return (
       <Centered>
-        <p className="font-semibold">Supabase 연결 정보가 없습니다.</p>
-        <p className="text-sm text-gray-500">
+        <p className="text-body font-semibold text-ink">Supabase 연결 정보가 없습니다.</p>
+        <p className="text-caption text-ink-2">
           내 컴퓨터: .env.example 을 복사해 .env 를 만들고 키를 넣은 뒤, npm run dev 를 다시 실행하세요.
         </p>
-        <p className="text-sm text-gray-500">
+        <p className="text-caption text-ink-2">
           Vercel: 프로젝트 Settings → Environment Variables 에 두 키를 넣고 다시 배포(Redeploy)하세요.
         </p>
       </Centered>
@@ -81,7 +81,7 @@ export default function App() {
             <Route
               path="exams"
               element={
-                <Suspense fallback={<p className="text-gray-500">불러오는 중…</p>}>
+                <Suspense fallback={<p className="text-ink-2">불러오는 중…</p>}>
                   <Exams />
                 </Suspense>
               }

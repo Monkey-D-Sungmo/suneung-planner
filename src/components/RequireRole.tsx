@@ -16,8 +16,8 @@ export default function RequireRole({ role, children }: { role: Role; children: 
     return (
       <Centered>
         <p>계정 정보(users 테이블)를 찾을 수 없습니다.</p>
-        {profileError && <p className="text-sm text-red-600">{profileError}</p>}
-        <button onClick={signOut} className="rounded-lg border px-4 py-2">
+        {profileError && <p className="text-caption text-err">{profileError}</p>}
+        <button onClick={signOut} className="min-h-11 rounded-xl border border-line-strong bg-card px-4 text-body text-ink">
           로그아웃
         </button>
       </Centered>
