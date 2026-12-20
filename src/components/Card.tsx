@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/** 흰 카드: 그림자 없이 얇은 테두리 + 둥근 모서리 */
+/** 흰 카드: Material 3 outlined card (1px 테두리, 12px 모서리, 그림자 없음) */
 export default function Card({
   title,
   aside,
@@ -13,7 +13,7 @@ export default function Card({
   className?: string
 }) {
   return (
-    <section className={`rounded-[20px] border border-line bg-card p-5 ${className}`}>
+    <section className={`rounded-xl border border-outline bg-card p-5 ${className}`}>
       {(title || aside) && (
         <div className="mb-4 flex items-baseline justify-between gap-3">
           {title && <h2 className="text-body font-semibold">{title}</h2>}

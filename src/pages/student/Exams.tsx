@@ -231,7 +231,7 @@ function ExamForm({
     }`
 
   return (
-    <div className="rounded-[20px] border-2 border-main bg-card p-5">
+    <div className="rounded-xl border border-outline bg-card p-5">
       <h2 className="text-title">{exam ? '성적 수정' : '성적 입력'}</h2>
 
       <p className="mt-5 mb-2 text-caption font-medium text-ink-2">회차</p>

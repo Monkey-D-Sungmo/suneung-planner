@@ -20,4 +20,4 @@ export const inputClass =
 export const labelClass = 'flex flex-col gap-1.5 text-caption font-medium text-ink-2'
 
 /** 비었을 때 안내 */
-export const emptyClass = 'rounded-2xl border border-dashed border-line-strong p-6 text-center text-caption text-ink-2'
+export const emptyClass = 'rounded-xl border border-dashed border-outline p-6 text-center text-caption text-ink-2'

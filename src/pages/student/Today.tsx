@@ -114,7 +114,7 @@ export default function Today() {
 
       {/* 이월 3일 이상 경고 */}
       {longCarried.length > 0 && (
-        <div role="alert" className="rounded-[20px] border-2 border-warn bg-warn-soft p-4">
+        <div role="alert" className="rounded-xl border-2 border-warn bg-warn-soft p-4">
           <p className="flex items-center gap-2 text-body font-bold text-warn-ink">
             <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-warn text-caption font-bold text-white">
               !
@@ -129,7 +129,7 @@ export default function Today() {
       )}
 
       {/* D-day + 이번 주 완료율 */}
-      <header className="flex items-center justify-between gap-4 rounded-[20px] border border-line bg-card p-5">
+      <header className="flex items-center justify-between gap-4 rounded-xl border border-outline bg-card p-5">
         <div>
           <p className="text-caption text-ink-2">수능까지</p>
           <p className="mt-1 text-num text-main">{ddayLabel(dday)}</p>
@@ -155,7 +155,7 @@ export default function Today() {
       {error && <ErrorBox message={error} onRetry={reload} />}
 
       {allDone && (
-        <div className="animate-rise-in flex items-center gap-3 rounded-[20px] bg-ok-soft p-4">
+        <div className="animate-rise-in flex items-center gap-3 rounded-xl border border-ok bg-ok-soft p-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ok text-white">
             <CheckIcon />
           </span>
@@ -167,7 +167,7 @@ export default function Today() {
       )}
 
       {todayTasks.length === 0 ? (
-        <p className="rounded-[20px] border border-dashed border-line-strong p-8 text-center text-body text-ink-2">
+        <p className="rounded-xl border border-dashed border-outline p-8 text-center text-body text-ink-2">
           오늘은 할 일이 없어요.
         </p>
       ) : (
@@ -201,7 +201,7 @@ function TaskGroup({ title, note, children }: { title?: string; note?: string; c
           {note && <span className="font-normal text-ink-3">{note}</span>}
         </p>
       )}
-      <ul className="flex flex-col gap-2.5">{children}</ul>
+      <ul className="flex flex-col gap-3">{children}</ul>
     </div>
   )
 }
@@ -222,8 +222,8 @@ function TaskRow({
         type="button"
         onClick={onToggle}
         aria-pressed={task.done}
-        className={`flex min-h-[72px] w-full items-center gap-3 rounded-[18px] border bg-card px-4 py-3 text-left transition-all duration-200 active:scale-[0.985] ${
-          task.done ? 'border-line' : task.carried_over ? 'border-2 border-warn' : 'border-line'
+        className={`flex min-h-[72px] w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left transition-all duration-200 active:scale-[0.985] ${
+          task.done ? 'border-ok' : task.carried_over ? 'border-2 border-warn' : 'border-outline'
         }`}
       >
         <div className={`min-w-0 flex-1 transition-opacity duration-200 ${task.done ? 'opacity-45' : ''}`}>

@@ -83,7 +83,7 @@ export default function WeeklySummary() {
     <div>
       {/* 이월 3일 이상 쌓인 교재 */}
       {base && base.longCarried.length > 0 && (
-        <div role="alert" className="mt-6 rounded-[20px] border-2 border-warn bg-warn-soft p-4 md:p-5">
+        <div role="alert" className="mt-6 rounded-xl border-2 border-warn bg-warn-soft p-4 md:p-5">
           <p className="flex items-center gap-2 text-body font-bold text-warn-ink">
             <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-warn text-caption font-bold text-white">
               !
@@ -103,7 +103,7 @@ export default function WeeklySummary() {
       )}
 
       {/* 주 넘기기 */}
-      <nav className="mt-6 flex items-center justify-between rounded-[20px] border border-line bg-card p-1.5">
+      <nav className="mt-6 flex items-center justify-between rounded-xl border border-outline bg-card p-1.5">
         <button
           onClick={() => setWeekStart(addDays(weekStart, -7))}
           className="min-h-11 rounded-2xl px-4 text-caption font-medium text-ink active:bg-fill"
@@ -149,7 +149,7 @@ export default function WeeklySummary() {
 function WeekContent({ base, summary, weekStart }: { base: Base; summary: WeekSummary; weekStart: string }) {
   const highlights = weekHighlights(summary)
   return (
-    <div className="mt-4 grid gap-4 md:grid-cols-2 md:gap-5">
+    <div className="mt-3 grid gap-3 md:grid-cols-2">
       <CompletionCard summary={summary} />
       <StudyDaysCard summary={summary} weekStart={weekStart} />
 

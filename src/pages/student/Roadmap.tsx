@@ -82,8 +82,8 @@ export default function Roadmap() {
               </span>
 
               <div
-                className={`min-w-0 flex-1 rounded-[20px] border bg-card p-5 ${
-                  isCurrent ? 'border-2 border-main' : 'border-line'
+                className={`min-w-0 flex-1 rounded-xl border bg-card p-5 ${
+                  isCurrent ? 'border-main' : 'border-outline'
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -101,7 +101,7 @@ export default function Roadmap() {
                 {phaseBooks.length === 0 ? (
                   <p className="mt-4 text-caption text-ink-2">이 단계에 교재가 없어요. 설정에서 추가할 수 있어요.</p>
                 ) : (
-                  <ul className="mt-5 flex flex-col gap-4">
+                  <ul className="mt-5 flex flex-col gap-2.5">
                     {phaseBooks.map((book) => (
                       <BookProgress key={book.id} book={book} target={targets.get(book.id)} />
                     ))}
@@ -121,7 +121,7 @@ function BookProgress({ book, target }: { book: BookStatus; target?: DateString 
   const finished = book.completed >= book.total
   const locked = !book.unlocked
   return (
-    <li className={locked ? 'opacity-50' : ''}>
+    <li className={`rounded-xl border border-outline px-3.5 py-3 ${locked ? 'opacity-50' : ''}`}>
       <div className="flex items-center gap-2">
         <SubjectTag subject={book.subject} plain />
         {book.optional && (

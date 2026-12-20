@@ -43,7 +43,7 @@ export default function Settings() {
   useEffect(reload, [reload])
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3">
       <h1 className="text-title">설정</h1>
       {error && <ErrorBox message={error} onRetry={reload} />}
       {!data ? (
@@ -241,7 +241,7 @@ function BookSettings({
                   {formatShortDate(phase.start_date)} ~ {formatShortDate(phase.end_date)}
                 </span>
               </h3>
-              <ul className="mt-2 flex flex-col divide-y divide-line rounded-2xl border border-line">
+              <ul className="mt-2 flex flex-col divide-y divide-line rounded-xl border border-outline">
                 {phaseBooks.map((book) =>
                   open === String(book.id) ? (
                     <li key={book.id} className="p-4">

@@ -103,9 +103,9 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 메인 = 깊은 남색 `#1E3A6E` (다크 `#8EA9E8`, 버튼 `#3D5FA8`). 완료·달성 초록 `#12A150`, 이월·경고 주황 `#E8730C`, 오류 빨강 `#DC2626`
 - 과목 색 (밝은/다크): 국어 `#D94C80`/`#E0598C`, 수학 `#2563EB`/`#3F87F0`, 영어 `#A24FE8`/`#B05FE0`, 한국사 `#9A5530`/`#A85A30`, 통합사회 `#B88A0C`/`#BB9518`, 통합과학 `#0D9488`/`#1FA595`, 종합 회색. CSS `--subj-*` 와 그래프용 `src/lib/theme.ts` 값이 같아야 함. 과목은 항상 `SubjectTag`(색 점 + 이름)로 표시 — 색만으로 구분하지 않음, 글자는 과목 색으로 칠하지 않음
 - 글꼴 Pretendard (npm 패키지 `pretendard`, index.css 에서 불러옴). 글자 크기 4단계: `text-num` 32(D-day·완료율·등급 등 숫자) / `text-title` 20 / `text-body` 16 / `text-caption` 13
-- 카드: 그림자 없이 얇은 테두리 + `rounded-[20px]` (`Card` 컴포넌트). 누르는 곳은 높이 44px 이상(`min-h-11`). 버튼·입력칸 모양은 `src/lib/ui.ts`
+- 카드: Material 3 'outlined card' = 1px `border-outline`(밝은 `#DADCE0` / 다크 `#3F454D`) + `rounded-xl`(12px), 그림자 없음 (`Card` 컴포넌트). 할 일 줄·로드맵 교재 줄·교재 카드도 같은 모양. 이월 할 일·경고는 주황 테두리, 완료한 할 일은 초록 테두리, 로드맵 지금 단계는 메인 색 테두리. 카드 사이 간격 10~12px (`gap-2.5`/`gap-3`). 누르는 곳은 높이 44px 이상(`min-h-11`). 버튼·입력칸 모양은 `src/lib/ui.ts`
 - 공통 조각: `Card`, `SubjectTag`, `ProgressRing`(원형 진행), `MadeBy`, `icons.tsx`(선 아이콘), `ErrorBox`
-- "만든이: 몽키D성모" (`MadeBy`): 로그인·보호자 화면 맨 아래, 학생 화면은 `StudentLayout` 에 한 번 넣어 모든 탭 맨 아래(하단 탭 바로 위). 작은 회색 글씨
+- "만든이: 몽키D성모" (`MadeBy`): 로그인·보호자 화면 맨 아래, 학생 화면은 `StudentLayout` 에 한 번 넣어 모든 탭 맨 아래(하단 탭 바로 위). 14px medium `text-ink-2`(조금 진한 회색), 모든 화면 같은 크기
 - 응원 문구 "훈아 넌 할 수 있어!!": 오늘 화면 '오늘 할 일' 제목 바로 위, 메인 색 한 줄. 오늘 할 일을 다 끝내면 숨기고 축하 메시지만 보임
 
 ## 데이터 모델

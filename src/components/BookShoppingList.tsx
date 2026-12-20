@@ -54,7 +54,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   return (
     <div className="flex flex-col gap-6">
       {/* 맨 위 요약 */}
-      <div className="grid grid-cols-2 divide-x divide-line rounded-[20px] border border-line bg-card py-5">
+      <div className="grid grid-cols-2 divide-x divide-line rounded-xl border border-outline bg-card py-5">
         <div className="px-5">
           <p className="text-caption text-ink-2">아직 안 산 책</p>
           <p className="mt-1 text-num">
@@ -92,7 +92,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
                 {bought} / {phaseBooks.length}권 삼
               </p>
             </div>
-            <ul className="flex flex-col gap-2.5">
+            <ul className="flex flex-col gap-3">
               {phaseBooks.map((book) => (
                 <li key={book.id}>
                   <BookCard book={book} readOnly={readOnly} onToggle={() => toggle(book)} />
@@ -109,7 +109,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
 function BookCard({ book, readOnly, onToggle }: { book: Book; readOnly: boolean; onToggle: () => void }) {
   const upcoming = book.release_note !== null && book.release_note.trim() !== ''
   return (
-    <article className="flex gap-3 rounded-[18px] border border-line bg-card p-4">
+    <article className="flex gap-3 rounded-xl border border-outline bg-card p-4">
       {/* 샀음 체크 */}
       {readOnly ? (
         <span
