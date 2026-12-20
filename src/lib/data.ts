@@ -34,7 +34,7 @@ export async function fetchPhases(): Promise<Phase[]> {
 
 /** 교재 전체, phaseId 를 주면 그 단계 교재만 (순서대로) */
 export async function fetchBooks(phaseId?: number): Promise<Book[]> {
-  let query = supabase.from('books').select(BOOK_COLUMNS).order('sort_order')
+  let query = supabase.from('books').select(BOOK_COLUMNS).order('sort_order').order('id')
   if (phaseId !== undefined) query = query.eq('phase_id', phaseId)
   const { data, error } = await query
   if (error) throw new Error(`교재를 불러오지 못했습니다: ${error.message}`)
@@ -47,8 +47,19 @@ export async function fetchBookStatuses(): Promise<BookStatus[]> {
     .from('book_status')
     .select(`${BOOK_COLUMNS}, unlocked`)
     .order('sort_order')
+    .order('id')
   if (error) throw new Error(`교재를 불러오지 못했습니다: ${error.message}`)
   return data as BookStatus[]
+}
+
+/**
+ * 끝나지 않은 교재마다 목표 종료일 (DB 함수 book_targets).
+ * 같은 과목·같은 단계의 필수 책은 남은 분량 비율로 단계 기간을 나눠 가짐. 하루 분량도 이 날짜 기준
+ */
+export async function fetchBookTargets(date: DateString): Promise<Map<number, DateString>> {
+  const { data, error } = await supabase.rpc('book_targets', { p_date: date })
+  if (error) throw new Error(`목표 종료일을 계산하지 못했습니다: ${error.message}`)
+  return new Map((data as { book_id: number; target_end: DateString }[]).map((r) => [r.book_id, r.target_end]))
 }
 
 /** from ~ to (양 끝 포함) 기간의 할 일, 교재 정보 포함. to 를 생략하면 from 하루만 */

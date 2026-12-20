@@ -2,14 +2,20 @@ import { useCallback, useEffect, useState } from 'react'
 import ErrorBox from '../../components/ErrorBox'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, formatShortDate } from '../../lib/date'
-import { fetchBookStatuses, fetchPhases, findCurrentPhase } from '../../lib/data'
-import type { BookStatus, Phase } from '../../types'
+import { fetchBookStatuses, fetchBookTargets, fetchPhases, findCurrentPhase } from '../../lib/data'
+import type { BookStatus, DateString, Phase } from '../../types'
 
-type Loaded = { phases: Phase[]; books: BookStatus[]; currentId: number | null }
+type Loaded = {
+  phases: Phase[]
+  books: BookStatus[]
+  targets: Map<number, DateString>
+  currentId: number | null
+}
 
 async function load(): Promise<Loaded> {
-  const [phases, books] = await Promise.all([fetchPhases(), fetchBookStatuses()])
-  return { phases, books, currentId: findCurrentPhase(phases, appToday())?.id ?? null }
+  const today = appToday()
+  const [phases, books, targets] = await Promise.all([fetchPhases(), fetchBookStatuses(), fetchBookTargets(today)])
+  return { phases, books, targets, currentId: findCurrentPhase(phases, today)?.id ?? null }
 }
 
 export default function Roadmap() {
@@ -29,7 +35,7 @@ export default function Roadmap() {
   if (error) return <ErrorBox message={error} onRetry={reload} />
   if (!data) return <p className="text-gray-500">불러오는 중…</p>
 
-  const { phases, books, currentId } = data
+  const { phases, books, targets, currentId } = data
   const currentOrder = phases.find((p) => p.id === currentId)?.sort_order ?? 0
 
   return (
@@ -80,7 +86,7 @@ export default function Roadmap() {
               ) : (
                 <ul className="mt-4 flex flex-col gap-3">
                   {phaseBooks.map((book) => (
-                    <BookProgress key={book.id} book={book} />
+                    <BookProgress key={book.id} book={book} target={targets.get(book.id)} />
                   ))}
                 </ul>
               )}
@@ -92,7 +98,7 @@ export default function Roadmap() {
   )
 }
 
-function BookProgress({ book }: { book: BookStatus }) {
+function BookProgress({ book, target }: { book: BookStatus; target?: DateString }) {
   const percent = Math.round((book.completed / book.total) * 100)
   const finished = book.completed >= book.total
   const locked = !book.unlocked
@@ -119,7 +125,18 @@ function BookProgress({ book }: { book: BookStatus }) {
           {finished ? '완료 ✓' : `${book.completed} / ${book.total}${book.unit}`}
         </span>
       </div>
-      {locked && <p className="mt-0.5 text-[11px] text-gray-500">같은 과목 앞 교재를 끝내면 열려요</p>}
+      {!finished && (
+        <p className="mt-0.5 flex justify-between gap-2 text-[11px] text-gray-500">
+          <span>{locked ? '같은 과목 앞 교재를 끝내면 열려요' : ''}</span>
+          {target && <span className="shrink-0">목표 ~{formatMonthDay(target)}</span>}
+        </p>
+      )}
     </li>
   )
+}
+
+/** '2027-03-15' → '3/15' */
+function formatMonthDay(date: DateString) {
+  const [, m, d] = date.split('-').map(Number)
+  return `${m}/${d}`
 }
