@@ -5,6 +5,7 @@ import SubjectTag from '../../components/SubjectTag'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, formatShortDate } from '../../lib/date'
 import { fetchBookStatuses, fetchBookTargets, fetchPhases, findCurrentPhase } from '../../lib/data'
+import { withUnit } from '../../lib/subjects'
 import { subjectVar } from '../../lib/theme'
 import { emptyClass } from '../../lib/ui'
 import type { BookStatus, DateString, Phase } from '../../types'
@@ -135,17 +136,17 @@ function BookProgress({ book, target }: { book: BookStatus; target?: DateString 
               완료
             </span>
           ) : (
-            `${book.completed} / ${book.total}${book.unit}`
+            `${book.completed} / ${withUnit(book.total, book.unit)}`
           )}
         </span>
       </div>
-      <p className="mt-1 flex items-center gap-1 text-body font-medium">
+      <p className="mt-1 flex items-start gap-1 text-body leading-snug font-medium">
         {locked && (
-          <span className="shrink-0 text-ink-3" aria-label="잠김">
+          <span className="mt-0.5 shrink-0 text-ink-3" aria-label="잠김">
             <LockIcon />
           </span>
         )}
-        <span className="min-w-0 truncate">{book.title}</span>
+        <span className="min-w-0">{book.title}</span>
       </p>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-fill">
         <div

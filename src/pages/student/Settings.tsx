@@ -14,7 +14,7 @@ import {
   updateBook,
   updatePhaseDates,
 } from '../../lib/data'
-import { BOOK_SUBJECTS, BOOK_UNITS, EXAM_SUBJECTS } from '../../lib/subjects'
+import { BOOK_SUBJECTS, BOOK_UNITS, EXAM_SUBJECTS, withUnit } from '../../lib/subjects'
 import { subjectVar } from '../../lib/theme'
 import { btnPrimary, btnSecondary, inputClass, labelClass } from '../../lib/ui'
 import type { Book, BookInput, ExamSubject, Phase } from '../../types'
@@ -262,7 +262,7 @@ function BookSettings({
                         className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left active:bg-fill"
                       >
                         <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: subjectVar(book.subject) }} />
-                        <span className="min-w-0 flex-1 truncate text-body">
+                        <span className="min-w-0 flex-1 text-body leading-snug">
                           {book.title}
                           {book.optional && (
                             <span className="ml-1.5 rounded-md border border-line-strong px-1.5 text-caption text-ink-2">
@@ -271,8 +271,7 @@ function BookSettings({
                           )}
                         </span>
                         <span className="shrink-0 text-caption text-ink-2 tabular-nums">
-                          {book.total}
-                          {book.unit}
+                          {withUnit(book.total, book.unit)}
                         </span>
                         <span className="shrink-0 text-caption font-medium text-main">수정</span>
                       </button>
@@ -326,6 +325,9 @@ function BookEditor({
     optional: book?.optional ?? false,
     price: book?.price?.toString() ?? '',
     release_note: book?.release_note ?? '',
+    target_date: book?.target_date ?? '',
+    has_ot: book?.has_ot ?? false,
+    memo: book?.memo ?? '',
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -335,7 +337,7 @@ function BookEditor({
     if (!form.title.trim()) return setError('책 이름을 입력해 주세요.')
     if (!Number.isInteger(total) || total <= 0) return setError('전체 분량은 1 이상의 숫자로 입력해 주세요.')
     if (book && total < book.completed)
-      return setError(`이미 ${book.completed}${book.unit}를 끝냈어요. 그보다 작게 할 수 없어요.`)
+      return setError(`이미 ${withUnit(book.completed, book.unit)}를 끝냈어요. 그보다 작게 할 수 없어요.`)
 
     const values: BookInput = {
       phase_id: phase.id,
@@ -346,6 +348,9 @@ function BookEditor({
       optional: form.optional,
       price: form.price === '' ? null : Number(form.price),
       release_note: form.release_note.trim() || null,
+      target_date: form.target_date || null,
+      has_ot: form.has_ot,
+      memo: form.memo.trim() || null,
     }
     setBusy(true)
     setError(null)
@@ -439,6 +444,53 @@ function BookEditor({
           />
         </label>
       </div>
+      <div>
+        <label className={labelClass}>
+          목표 끝나는 날
+          <input
+            type="date"
+            value={form.target_date}
+            onChange={(e) => setForm({ ...form, target_date: e.target.value })}
+            className={input}
+          />
+        </label>
+        <p className="mt-1 flex min-h-6 items-center justify-between gap-2 text-caption text-ink-3">
+          {form.target_date
+            ? '이 날까지 끝나게 하루 분량을 나눠요 (다음 날 할 일부터)'
+            : book?.target_days
+              ? `비어 있으면 시작한 날부터 ${book.target_days}일 안에 끝나게 나눠요`
+              : '비어 있으면 단계 기간에 맞춰 자동으로 정해요'}
+          {form.target_date && (
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, target_date: '' })}
+              className="-my-2 min-h-11 shrink-0 px-2 font-semibold text-main"
+            >
+              지우기
+            </button>
+          )}
+        </p>
+      </div>
+      <label className={labelClass}>
+        메모 (오늘 화면에 말풍선으로 보여요)
+        <textarea
+          rows={2}
+          maxLength={60}
+          placeholder="예: 문제 먼저 풀고 강의 듣기!"
+          value={form.memo}
+          onChange={(e) => setForm({ ...form, memo: e.target.value })}
+          className={`${input} resize-none py-2.5`}
+        />
+      </label>
+      <label className="flex min-h-11 items-center gap-2.5 text-body">
+        <input
+          type="checkbox"
+          checked={form.has_ot}
+          onChange={(e) => setForm({ ...form, has_ot: e.target.checked })}
+          className="size-5 accent-[var(--main-btn)]"
+        />
+        OT 있음 (첫날은 OT 1강만)
+      </label>
       <label className="flex min-h-11 items-center gap-2.5 text-body">
         <input
           type="checkbox"
@@ -450,8 +502,8 @@ function BookEditor({
       </label>
       {book && (
         <p className="text-caption text-ink-3">
-          지금까지 {book.completed}
-          {book.unit} 끝냄
+          지금까지 {withUnit(book.completed, book.unit)} 끝냄
+          {book.started_on && ` · ${formatShortDate(book.started_on)} 시작`}
         </p>
       )}
       {error && <p className="text-caption text-err">{error}</p>}

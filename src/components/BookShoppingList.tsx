@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
-import { aladinSearchUrl, fetchBooks, fetchPhases, setBookStarted } from '../lib/data'
-import type { Book, Phase } from '../types'
+import { aladinSearchUrl, fetchBookStatuses, fetchPhases, setBookStarted } from '../lib/data'
+import { appToday } from '../lib/date'
+import { withUnit } from '../lib/subjects'
+import type { Book, BookStatus, Phase } from '../types'
 import { btnSmall, emptyClass } from '../lib/ui'
 import ErrorBox from './ErrorBox'
 import { CheckIcon, ExternalIcon } from './icons'
 import SubjectTag from './SubjectTag'
 
-type Loaded = { phases: Phase[]; books: Book[] }
+type Loaded = { phases: Phase[]; books: BookStatus[] }
 
 /** 출간 예정 책 (release_note 가 있으면 아직 판매 전) */
 const isUpcoming = (book: Book) => book.release_note !== null && book.release_note.trim() !== ''
+/** 앞 책 때문에 아직 못 하는 책: 시작을 눌러 두었거나(대기 중), 앞 책을 꼭 끝내야 하는 책(2회독) */
+const waitsForPrev = (book: BookStatus) => !book.unlocked && !isFinished(book) && (book.started || book.needs_prev)
 const isFinished = (book: Book) => book.completed >= book.total
 
 /**
@@ -21,7 +25,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(() => {
-    Promise.all([fetchPhases(), fetchBooks()])
+    Promise.all([fetchPhases(), fetchBookStatuses()])
       .then(([phases, books]) => {
         setData({ phases, books })
         setError(null)
@@ -30,7 +34,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   }, [])
   useEffect(reload, [reload])
 
-  async function toggle(book: Book) {
+  async function toggle(book: BookStatus) {
     const next = !book.started
     // 실수 방지: 취소할 때만 한 번 더 묻기
     if (!next && !window.confirm(`시작을 취소할까요?\n'${book.title}'의 못 한 할 일은 지워지고, 지금까지 진도는 그대로 남아요.`)) return
@@ -39,8 +43,9 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
       setData((d) => d && { ...d, books: d.books.map((b) => (b.id === book.id ? { ...b, started, purchased } : b)) })
     set(next, book.purchased || next)
     try {
-      await setBookStarted(book.id, next)
+      await setBookStarted(book.id, next, appToday())
       setError(null)
+      reload() // 같은 과목 다른 책의 잠금도 바뀔 수 있음
     } catch (e) {
       set(book.started, book.purchased)
       setError((e as Error).message)
@@ -119,7 +124,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   )
 }
 
-function BookCard({ book, readOnly, onToggle }: { book: Book; readOnly: boolean; onToggle: () => void }) {
+function BookCard({ book, readOnly, onToggle }: { book: BookStatus; readOnly: boolean; onToggle: () => void }) {
   const upcoming = isUpcoming(book)
   return (
     <article className="flex gap-3 rounded-xl border border-outline bg-card p-4">
@@ -133,10 +138,10 @@ function BookCard({ book, readOnly, onToggle }: { book: Book; readOnly: boolean;
         </div>
         <h3 className="mt-2 text-body leading-snug font-semibold">{book.title}</h3>
         <p className="mt-1 text-caption text-ink-2">
-          {book.total}
-          {book.unit} · {book.price !== null ? `${book.price.toLocaleString('ko-KR')}원` : '가격 미정'} ·{' '}
+          {withUnit(book.total, book.unit)} · {book.price !== null ? `${book.price.toLocaleString('ko-KR')}원` : '가격 미정'} ·{' '}
           <span className={upcoming ? 'font-semibold text-warn-ink' : ''}>{upcoming ? book.release_note : '판매 중'}</span>
         </p>
+        {waitsForPrev(book) && <p className="mt-1 text-caption text-ink-3">앞 책을 끝내면 열려요</p>}
       </div>
 
       <div className="flex w-[92px] shrink-0 flex-col justify-center gap-2">
@@ -158,18 +163,21 @@ function BookCard({ book, readOnly, onToggle }: { book: Book; readOnly: boolean;
 
 const stateBox = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-caption font-semibold'
 
-/** 시작하기 / 진행 중 / 완료 (보호자는 보기만) */
+/** 시작하기 / 진행 중(앞 책 때문에 잠겼으면 대기 중) / 완료 (보호자는 보기만) */
 function StartButton({
   book,
   upcoming,
   readOnly,
   onToggle,
 }: {
-  book: Book
+  book: BookStatus
   upcoming: boolean
   readOnly: boolean
   onToggle: () => void
 }) {
+  const waiting = waitsForPrev(book)
+  const activeClass = waiting ? 'border border-outline bg-fill text-ink-2' : 'border border-ok bg-ok-soft text-ok'
+  const activeLabel = waiting ? '대기 중' : '진행 중'
   if (isFinished(book)) {
     return (
       <span className={`${stateBox} bg-ok-soft text-ok`}>
@@ -180,9 +188,9 @@ function StartButton({
   }
   if (readOnly) {
     return book.started ? (
-      <span className={`${stateBox} border border-ok bg-ok-soft text-ok`}>
-        <span aria-hidden className="size-1.5 rounded-full bg-ok" />
-        진행 중
+      <span className={`${stateBox} ${activeClass}`}>
+        <span aria-hidden className="size-1.5 rounded-full bg-current" />
+        {activeLabel}
       </span>
     ) : (
       <span className={`${stateBox} border border-outline text-ink-3`}>시작 전</span>
@@ -194,11 +202,11 @@ function StartButton({
         type="button"
         onClick={onToggle}
         aria-pressed
-        aria-label={`${book.title} 진행 중 (누르면 시작 취소)`}
-        className={`${stateBox} border border-ok bg-ok-soft text-ok active:opacity-70`}
+        aria-label={`${book.title} ${activeLabel} (누르면 시작 취소)`}
+        className={`${stateBox} ${activeClass} active:opacity-70`}
       >
-        <span aria-hidden className="size-1.5 rounded-full bg-ok" />
-        진행 중
+        <span aria-hidden className="size-1.5 rounded-full bg-current" />
+        {activeLabel}
       </button>
     )
   }
@@ -206,9 +214,15 @@ function StartButton({
     <button
       type="button"
       onClick={onToggle}
-      disabled={upcoming}
+      disabled={upcoming || waiting}
       aria-pressed={false}
-      aria-label={upcoming ? `${book.title}: 출간 전이라 아직 시작할 수 없어요` : `${book.title} 시작하기`}
+      aria-label={
+        upcoming
+          ? `${book.title}: 출간 전이라 아직 시작할 수 없어요`
+          : waiting
+            ? `${book.title}: 앞 책을 끝내야 시작할 수 있어요`
+            : `${book.title} 시작하기`
+      }
       className={`${stateBox} bg-main-btn text-white transition active:scale-[0.97] disabled:bg-fill disabled:text-ink-3`}
     >
       시작하기

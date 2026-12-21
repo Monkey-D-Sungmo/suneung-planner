@@ -11,7 +11,7 @@ export type Profile = {
 export type Subject = '국어' | '수학' | '영어' | '한국사' | '통합사회' | '통합과학' | '종합'
 /** 모의고사 점수를 입력하는 과목 ('종합' 제외) */
 export type ExamSubject = Exclude<Subject, '종합'>
-export type BookUnit = '강' | '쪽'
+export type BookUnit = '강' | '쪽' | 'Day'
 
 /** 날짜는 'YYYY-MM-DD' 문자열 */
 export type DateString = string
@@ -47,6 +47,18 @@ export type Book = {
   started: boolean
   /** 출간 상태 메모 (예: '2027년 1월 말 출간 예정'), null 이면 판매 중 */
   release_note: string | null
+  /** '시작하기'를 누른 날 */
+  started_on: DateString | null
+  /** 직접 정한 목표 끝나는 날 (있으면 자동 계산보다 우선) */
+  target_date: DateString | null
+  /** 시작일부터 며칠 안에 끝낼지 (target_date 가 없을 때) */
+  target_days: number | null
+  /** OT 있음: 첫날은 OT 1강만 */
+  has_ot: boolean
+  /** 오늘 화면에 말풍선으로 보이는 짧은 메모 */
+  memo: string | null
+  /** 앞 책을 꼭 끝내야 시작할 수 있음 (예: 2회독) */
+  needs_prev: boolean
 }
 
 /** daily_tasks: 하루 할 일 */
@@ -60,6 +72,8 @@ export type DailyTask = {
   carried_over: boolean
   /** 처음 계획된 날짜. 이월돼도 그대로라서 며칠째 이월인지 알 수 있음 */
   planned_date: DateString
+  /** OT 1강 */
+  is_ot: boolean
 }
 
 /** 교재 + 잠금 여부 (book_status 뷰) */
@@ -67,7 +81,7 @@ export type BookStatus = Book & { unlocked: boolean }
 
 /** 할 일 + 교재 정보 (화면에 책 이름을 보여 줄 때) */
 export type DailyTaskWithBook = DailyTask & {
-  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order'>
+  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order' | 'memo'>
 }
 
 /** mock_exams: 모의고사 회차 */
@@ -118,5 +132,15 @@ export type MockExamInput = {
 /** 교재 추가·수정할 때 넘기는 값 */
 export type BookInput = Pick<
   Book,
-  'phase_id' | 'subject' | 'title' | 'total' | 'unit' | 'optional' | 'price' | 'release_note'
+  | 'phase_id'
+  | 'subject'
+  | 'title'
+  | 'total'
+  | 'unit'
+  | 'optional'
+  | 'price'
+  | 'release_note'
+  | 'target_date'
+  | 'has_ot'
+  | 'memo'
 >

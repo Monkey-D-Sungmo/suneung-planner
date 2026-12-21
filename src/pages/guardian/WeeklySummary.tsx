@@ -12,7 +12,7 @@ import {
   findCurrentPhase,
   type LongCarriedBook,
 } from '../../lib/data'
-import { EXAM_SUBJECTS } from '../../lib/subjects'
+import { EXAM_SUBJECTS, withUnit } from '../../lib/subjects'
 import { subjectVar } from '../../lib/theme'
 import { CheckIcon, LockIcon } from '../../components/icons'
 import ProgressRing from '../../components/ProgressRing'
@@ -183,9 +183,9 @@ function WeekContent({ base, summary, weekStart }: { base: Base; summary: WeekSu
   )
 }
 
-/** 학생이 교재 탭에서 '시작하기'를 누른 책 (아직 못 끝낸 것) */
+/** 학생이 교재 탭에서 '시작하기'를 누른 책 (아직 못 끝냈고, 앞 책 때문에 잠기지 않은 것) */
 function StartedBooksCard({ books }: { books: BookStatus[] }) {
-  const started = books.filter((b) => b.started && b.completed < b.total)
+  const started = books.filter((b) => b.started && b.unlocked && b.completed < b.total)
   return (
     <Card title="진행 중인 교재" aside={`${started.length}권`}>
       {started.length === 0 ? (
@@ -196,11 +196,10 @@ function StartedBooksCard({ books }: { books: BookStatus[] }) {
             <li key={b.id} className="flex items-center gap-3 rounded-xl border border-outline px-3.5 py-3">
               <div className="min-w-0 flex-1">
                 <SubjectTag subject={b.subject} plain />
-                <p className="mt-0.5 truncate text-body font-medium">{b.title}</p>
+                <p className="mt-0.5 text-body leading-snug font-medium">{b.title}</p>
               </div>
               <span className="shrink-0 text-caption text-ink-2 tabular-nums">
-                {b.completed} / {b.total}
-                {b.unit}
+                {b.completed} / {withUnit(b.total, b.unit)}
               </span>
             </li>
           ))}
@@ -348,7 +347,7 @@ function PhaseProgressCard({ phases, books }: { phases: Phase[]; books: BookStat
                     <LockIcon />
                   </span>
                 )}
-                <span className="min-w-0 truncate">{b.title}</span>
+                <span className="min-w-0 leading-snug">{b.title}</span>
               </p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-fill">
                 <div
@@ -357,9 +356,8 @@ function PhaseProgressCard({ phases, books }: { phases: Phase[]; books: BookStat
                 />
               </div>
               <p className="mt-1 text-caption text-ink-3">
-                {b.completed} / {b.total}
-                {b.unit}
-                {b.completed < b.total && (b.started ? ' · 진행 중' : ' · 아직 시작 전')}
+                {b.completed} / {withUnit(b.total, b.unit)}
+                {b.completed < b.total && (!b.started ? ' · 아직 시작 전' : b.unlocked ? ' · 진행 중' : ' · 대기 중 (앞 책을 끝내면 열려요)')}
                 {(phaseOrder.get(b.phase_id) ?? 0) < current.sort_order && ' · 지난 단계 교재'}
               </p>
             </li>

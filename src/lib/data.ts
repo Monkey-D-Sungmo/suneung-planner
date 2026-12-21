@@ -21,7 +21,7 @@ import { supabase } from './supabase'
 export { todayString } from './date'
 
 const BOOK_COLUMNS =
-  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note'
+  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, target_date, target_days, has_ot, memo, needs_prev'
 
 /** 학습 단계 전체 (순서대로) */
 export async function fetchPhases(): Promise<Phase[]> {
@@ -71,7 +71,7 @@ export async function fetchDailyTasks(
   const { data, error } = await supabase
     .from('daily_tasks')
     .select(
-      'id, student_id, task_date, book_id, amount, done, carried_over, planned_date, book:books(id, title, subject, unit, sort_order)',
+      'id, student_id, task_date, book_id, amount, done, carried_over, planned_date, is_ot, book:books(id, title, subject, unit, sort_order, memo)',
     )
     .gte('task_date', from)
     .lte('task_date', to)
@@ -271,10 +271,10 @@ export async function updateBook(id: number, patch: Partial<BookInput>): Promise
 
 /**
  * 교재 '시작하기' / 시작 취소 (학생만, DB 함수 set_book_started).
- * 시작 = 샀음 + 시작, 취소 = 그 책의 못 한 할 일 정리 (체크한 기록·진도는 그대로)
+ * 시작 = 샀음 + 시작 + 시작일(today) 저장, 취소 = 그 책의 못 한 할 일 정리 (체크한 기록·진도는 그대로)
  */
-export async function setBookStarted(id: number, started: boolean): Promise<void> {
-  const { error } = await supabase.rpc('set_book_started', { p_book_id: id, p_started: started })
+export async function setBookStarted(id: number, started: boolean, today: DateString): Promise<void> {
+  const { error } = await supabase.rpc('set_book_started', { p_book_id: id, p_started: started, p_date: today })
   if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
 }
 

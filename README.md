@@ -55,7 +55,7 @@
 
 ### 하루 분량은 이렇게 정해진다
 
-- **하루 분량** = (교재의 남은 분량 − 이미 이월된 분량) ÷ 단계 종료일까지 남은 날 수, 올림
+- **하루 분량** = (교재의 남은 분량 − 이미 이월된 분량) ÷ 그 책의 목표 끝나는 날까지 남은 날 수, 올림
 - 매일 처음 앱을 열 때 DB 함수 `generate_daily_tasks(날짜)` 가 이월과 새 할 일 만들기를 한 번에 처리한다 (여러 번 불러도 중복 없음)
 - 교재가 열렸는지(잠금)는 뷰 `book_status` 한 곳에서 계산해서, 로드맵 화면과 할 일 생성이 같은 규칙을 쓴다
 - 교재와 단계는 코드에 넣지 않고 DB에 두어, 책이 바뀌면 설정 화면에서 고친다
@@ -111,7 +111,7 @@ erDiagram
         text subject
         text title
         int total
-        text unit "강 / 쪽"
+        text unit "강 / 쪽 / Day"
         int completed
         int sort_order "과목 안 잠금 순서"
         bool optional

@@ -111,6 +111,10 @@ export default function Today() {
 
   const carried = todayTasks.filter((t) => t.carried_over)
   const fresh = todayTasks.filter((t) => !t.carried_over)
+  // 같은 책이 두 줄(이월 + 오늘 분량)이면 메모는 아직 안 한 첫 줄에만
+  const memoTaskIds = new Set(
+    todayTasks.filter((t) => t === todayTasks.find((o) => o.book_id === t.book_id && !o.done)).map((t) => t.id),
+  )
   const longCarried = todayTasks.filter(
     (t) => t.carried_over && !t.done && carriedDays(t, today) >= CARRY_WARNING_DAYS,
   )
@@ -195,14 +199,14 @@ export default function Today() {
           {carried.length > 0 && (
             <TaskGroup title="밀린 일" note="먼저 끝내요">
               {carried.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} onToggle={() => toggle(task)} />
+                <TaskRow key={task.id} task={task} today={today} showMemo={memoTaskIds.has(task.id)} onToggle={() => toggle(task)} />
               ))}
             </TaskGroup>
           )}
           {fresh.length > 0 && (
             <TaskGroup title={carried.length > 0 ? '오늘 분량' : undefined}>
               {fresh.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} onToggle={() => toggle(task)} />
+                <TaskRow key={task.id} task={task} today={today} showMemo={memoTaskIds.has(task.id)} onToggle={() => toggle(task)} />
               ))}
             </TaskGroup>
           )}
@@ -229,46 +233,59 @@ function TaskGroup({ title, note, children }: { title?: string; note?: string; c
 function TaskRow({
   task,
   today,
+  showMemo,
   onToggle,
 }: {
   task: DailyTaskWithBook
   today: DateString
+  showMemo: boolean
   onToggle: () => void
 }) {
   const days = carriedDays(task, today)
+  const memo = showMemo ? task.book.memo?.trim() : ''
   return (
     <li>
       <button
         type="button"
         onClick={onToggle}
         aria-pressed={task.done}
-        className={`flex min-h-[72px] w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left transition-all duration-200 active:scale-[0.985] ${
+        className={`block min-h-[72px] w-full rounded-xl border bg-card px-4 py-3 text-left transition-all duration-200 active:scale-[0.985] ${
           task.done ? 'border-ok' : task.carried_over ? 'border-2 border-warn' : 'border-outline'
         }`}
       >
-        <div className={`min-w-0 flex-1 transition-opacity duration-200 ${task.done ? 'opacity-45' : ''}`}>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <SubjectTag subject={task.book.subject} plain />
-            {task.carried_over && (
-              <span className="text-caption font-semibold text-warn-ink">이월{days > 0 ? ` · ${days}일째` : ''}</span>
-            )}
-          </div>
-          <p className={`mt-1 truncate text-body font-medium ${task.done ? 'line-through' : ''}`}>{task.book.title}</p>
-        </div>
-        <span
-          className={`shrink-0 text-title tabular-nums transition-opacity duration-200 ${task.done ? 'opacity-40' : ''}`}
-        >
-          {task.amount}
-          <span className="ml-0.5 text-caption font-medium text-ink-2">{task.book.unit}</span>
+        <span className="flex items-center gap-3">
+          <span className={`block min-w-0 flex-1 transition-opacity duration-200 ${task.done ? 'opacity-45' : ''}`}>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <SubjectTag subject={task.book.subject} plain />
+              {task.carried_over && (
+                <span className="text-caption font-semibold text-warn-ink">이월{days > 0 ? ` · ${days}일째` : ''}</span>
+              )}
+              {task.is_ot && <span className="rounded-md bg-main-soft px-1.5 text-caption font-semibold text-main">OT</span>}
+            </span>
+            <span className={`mt-1 block text-body leading-snug font-medium ${task.done ? 'line-through' : ''}`}>{task.book.title}</span>
+          </span>
+          <span
+            className={`shrink-0 text-title tabular-nums transition-opacity duration-200 ${task.done ? 'opacity-40' : ''}`}
+          >
+            {task.amount}
+            <span className={`${task.book.unit === 'Day' ? 'ml-1' : 'ml-0.5'} text-caption font-medium text-ink-2`}>{task.book.unit}</span>
+          </span>
+          <span
+            aria-hidden
+            className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-200 ${
+              task.done ? 'border-ok bg-ok text-white' : 'border-line-strong'
+            }`}
+          >
+            {task.done && <CheckIcon className="animate-check-pop" />}
+          </span>
         </span>
-        <span
-          aria-hidden
-          className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-200 ${
-            task.done ? 'border-ok bg-ok text-white' : 'border-line-strong'
-          }`}
-        >
-          {task.done && <CheckIcon className="animate-check-pop" />}
-        </span>
+        {memo && (
+          // 말풍선: 위쪽 꼬리가 책 이름을 가리킴
+          <span className="relative mt-2.5 block rounded-xl bg-main-soft px-3 py-2 text-caption font-medium text-ink">
+            <span aria-hidden className="absolute -top-1 left-4 size-2.5 rotate-45 rounded-[2px] bg-main-soft" />
+            <span className="relative">{memo}</span>
+          </span>
+        )}
       </button>
     </li>
   )

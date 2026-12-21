@@ -6,7 +6,10 @@ export const EXAM_SUBJECTS: ExamSubject[] = ['국어', '수학', '영어', '한�
 /** 교재 과목 ('종합' = 봉투모의고사처럼 여러 과목) */
 export const BOOK_SUBJECTS: Subject[] = [...EXAM_SUBJECTS, '종합']
 
-export const BOOK_UNITS: BookUnit[] = ['강', '쪽']
+export const BOOK_UNITS: BookUnit[] = ['강', '쪽', 'Day']
+
+/** 분량 표시: 5강, 30쪽, 3 Day (Day 만 띄어 씀) */
+export const withUnit = (amount: number | string, unit: BookUnit) => (unit === 'Day' ? `${amount} Day` : `${amount}${unit}`)
 
 /** 모의고사 회차 고르기 버튼 (이 밖의 이름은 '직접 입력') */
 export const EXAM_PRESETS = ['3월 학평', '5월 학평', '6월 모평', '7월 학평', '9월 모평', '10월 학평']
