@@ -62,6 +62,10 @@ export type Book = {
   plan: PlanDay[] | null
   /** 오늘 화면에 말풍선으로 보이는 짧은 메모 */
   memo: string | null
+  /** 일찍 시작 가능: 단계가 되기 전이라도 시작하면 바로 할 일이 나옴 */
+  early_start: boolean
+  /** 같은 과목 다른 책을 막지 않음 (예: 단어장) */
+  no_block: boolean
   /** 앞 책을 꼭 끝내야 시작할 수 있음 (예: 2회독) */
   needs_prev: boolean
 }
@@ -145,6 +149,8 @@ export type BookInput = Pick<
   | 'total'
   | 'unit'
   | 'optional'
+  | 'early_start'
+  | 'no_block'
   | 'price'
   | 'release_note'
   | 'target_date'

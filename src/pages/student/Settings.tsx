@@ -324,6 +324,8 @@ function BookEditor({
     total: book?.total.toString() ?? '',
     unit: book?.unit ?? BOOK_UNITS[0],
     optional: book?.optional ?? false,
+    early_start: book?.early_start ?? true,
+    no_block: book?.no_block ?? false,
     price: book?.price?.toString() ?? '',
     release_note: book?.release_note ?? '',
     target_date: book?.target_date ?? '',
@@ -355,6 +357,8 @@ function BookEditor({
       total,
       unit: form.unit,
       optional: form.optional,
+      early_start: form.early_start,
+      no_block: form.no_block,
       price: form.price === '' ? null : Number(form.price),
       release_note: form.release_note.trim() || null,
       target_date: form.target_date || null,
@@ -521,11 +525,29 @@ function BookEditor({
       <label className="flex min-h-11 items-center gap-2.5 text-body">
         <input
           type="checkbox"
+          checked={form.early_start}
+          onChange={(e) => setForm({ ...form, early_start: e.target.checked })}
+          className="size-5 shrink-0 accent-[var(--main-btn)]"
+        />
+        일찍 시작 가능 (단계가 되기 전이라도)
+      </label>
+      <label className="flex min-h-11 items-center gap-2.5 text-body">
+        <input
+          type="checkbox"
+          checked={form.no_block}
+          onChange={(e) => setForm({ ...form, no_block: e.target.checked })}
+          className="size-5 shrink-0 accent-[var(--main-btn)]"
+        />
+        같은 과목 다른 책을 막지 않음
+      </label>
+      <label className="flex min-h-11 items-center gap-2.5 text-body">
+        <input
+          type="checkbox"
           checked={form.optional}
           onChange={(e) => setForm({ ...form, optional: e.target.checked })}
           className="size-5 accent-[var(--main-btn)]"
         />
-        선택 교재 (같은 과목 다음 책을 막지 않음)
+        선택 교재 (안 해도 되는 책)
       </label>
       {book && (
         <p className="text-caption text-ink-3">
