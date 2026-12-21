@@ -12,6 +12,9 @@ import type {
   MockExamInput,
   MockExamWithScores,
   Phase,
+  ReadingBook,
+  ReadingBookInput,
+  ReadingLog,
   Subject,
   TargetGrade,
 } from '../types'
@@ -294,4 +297,55 @@ export function aladinSearchUrl(title: string): string {
 export async function deleteBook(id: number): Promise<void> {
   const { error } = await supabase.from('books').delete().eq('id', id)
   if (error) throw new Error(`교재를 삭제하지 못했습니다: ${error.message}`)
+}
+
+// ─────────────────────────────────────────────
+// 독서 (공부 교재·할 일과 따로)
+// ─────────────────────────────────────────────
+
+/** 독서 책 전체 + 읽은 기록 (기록은 최근 것부터) */
+export async function fetchReadingBooks(): Promise<ReadingBook[]> {
+  const { data, error } = await supabase
+    .from('reading_books')
+    .select(
+      'id, title, author, total_pages, started_on, due_date, finished_on, review, logs:reading_logs(id, book_id, log_date, page, note)',
+    )
+    .order('id')
+  if (error) throw new Error(`독서 기록을 불러오지 못했습니다: ${error.message}`)
+  const books = data as unknown as ReadingBook[]
+  return books.map((b) => ({
+    ...b,
+    logs: [...b.logs].sort((x, y) => y.log_date.localeCompare(x.log_date) || y.id - x.id),
+  }))
+}
+
+export async function addReadingBook(values: Partial<ReadingBookInput> & { title: string }): Promise<void> {
+  const { error } = await supabase.from('reading_books').insert(values)
+  if (error) throw new Error(`책을 추가하지 못했습니다: ${error.message}`)
+}
+
+export async function updateReadingBook(id: number, values: Partial<ReadingBookInput>): Promise<void> {
+  const { error } = await supabase.from('reading_books').update(values).eq('id', id)
+  if (error) throw new Error(`책을 저장하지 못했습니다: ${error.message}`)
+}
+
+/** 읽은 기록도 함께 지워짐 */
+export async function deleteReadingBook(id: number): Promise<void> {
+  const { error } = await supabase.from('reading_books').delete().eq('id', id)
+  if (error) throw new Error(`책을 지우지 못했습니다: ${error.message}`)
+}
+
+export async function addReadingLog(values: Omit<ReadingLog, 'id'>): Promise<void> {
+  const { error } = await supabase.from('reading_logs').insert(values)
+  if (error) throw new Error(`읽은 기록을 저장하지 못했습니다: ${error.message}`)
+}
+
+export async function updateReadingLog(id: number, values: Pick<ReadingLog, 'page' | 'note'>): Promise<void> {
+  const { error } = await supabase.from('reading_logs').update(values).eq('id', id)
+  if (error) throw new Error(`읽은 기록을 저장하지 못했습니다: ${error.message}`)
+}
+
+export async function deleteReadingLog(id: number): Promise<void> {
+  const { error } = await supabase.from('reading_logs').delete().eq('id', id)
+  if (error) throw new Error(`읽은 기록을 지우지 못했습니다: ${error.message}`)
 }

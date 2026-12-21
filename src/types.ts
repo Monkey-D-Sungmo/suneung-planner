@@ -152,3 +152,31 @@ export type BookInput = Pick<
   | 'memo'
   | 'plan'
 >
+
+/** reading_logs: 독서 기록 (여기까지 읽음 + 한 문장 소감) */
+export type ReadingLog = {
+  id: number
+  book_id: number
+  log_date: DateString
+  page: number
+  note: string | null
+}
+
+/** reading_books: 독서 책 (공부 교재 books 와 따로). logs 는 최근 것부터 */
+export type ReadingBook = {
+  id: number
+  title: string
+  author: string
+  /** 전체 쪽수. 모르면 null (시작할 때 입력) */
+  total_pages: number | null
+  /** '시작하기'를 누른 날, null 이면 시작 전 */
+  started_on: DateString | null
+  due_date: DateString | null
+  /** 다 읽은 날, null 이면 아직 */
+  finished_on: DateString | null
+  /** 전체 소감 */
+  review: string | null
+  logs: ReadingLog[]
+}
+
+export type ReadingBookInput = Omit<ReadingBook, 'id' | 'logs'>

@@ -11,6 +11,7 @@ import GuardianLayout from './pages/guardian/GuardianLayout'
 import WeeklySummary from './pages/guardian/WeeklySummary'
 import Login from './pages/Login'
 import Books from './pages/student/Books'
+import Reading from './pages/student/Reading'
 import Roadmap from './pages/student/Roadmap'
 import Settings from './pages/student/Settings'
 import StudentLayout from './pages/student/StudentLayout'
@@ -76,6 +77,7 @@ export default function App() {
           >
             <Route index element={<Navigate to="today" replace />} />
             <Route path="today" element={<Today />} />
+            <Route path="reading" element={<Reading />} />
             <Route path="roadmap" element={<Roadmap />} />
             <Route path="books" element={<Books />} />
             <Route

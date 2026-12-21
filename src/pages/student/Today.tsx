@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import ErrorBox from '../../components/ErrorBox'
 import { CheckIcon } from '../../components/icons'
 import ProgressRing from '../../components/ProgressRing'
+import ReadingLine from '../../components/ReadingLine'
 import SubjectTag from '../../components/SubjectTag'
 import TestDateBanner from '../../components/TestDateBanner'
 import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
@@ -213,6 +214,8 @@ export default function Today() {
           )}
         </div>
       )}
+
+      <ReadingLine today={today} />
     </section>
   )
 }

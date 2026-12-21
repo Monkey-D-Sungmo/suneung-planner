@@ -31,6 +31,7 @@ import type {
   MockExamWithScores,
   Phase,
 } from '../../types'
+import ReadingCard from './ReadingCard'
 
 type Base = {
   phases: Phase[]
@@ -174,6 +175,10 @@ function WeekContent({ base, summary, weekStart }: { base: Base; summary: WeekSu
 
       <div className="md:col-span-2">
         <StartedBooksCard books={base.books} />
+      </div>
+
+      <div className="md:col-span-2">
+        <ReadingCard />
       </div>
 
       <div className="md:col-span-2">

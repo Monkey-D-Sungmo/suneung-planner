@@ -38,6 +38,13 @@ export const BookIcon = () => (
     <path d="M9 8h6" />
   </Icon>
 )
+/** 펼친 책 (독서) */
+export const ReadingIcon = () => (
+  <Icon>
+    <path d="M12 7.5C10.5 6 8 5.5 4 5.5v12c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-12c-4 0-6.5.5-8 2z" />
+    <path d="M12 7.5v12" />
+  </Icon>
+)
 export const ChartIcon = () => (
   <Icon>
     <path d="M4 19h16" />
