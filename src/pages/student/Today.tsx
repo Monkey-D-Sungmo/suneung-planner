@@ -18,6 +18,7 @@ import {
   setTaskDone,
 } from '../../lib/data'
 import { taskRange } from '../../lib/plan'
+import { useAppToday } from '../../lib/useAppToday'
 import type { DailyTaskWithBook, DateString } from '../../types'
 import { btnPrimary } from '../../lib/ui'
 
@@ -74,6 +75,13 @@ export default function Today() {
   }, [])
 
   useEffect(reload, [reload])
+
+  // 켜 둔 채 아침 6시가 지났거나 다른 앱에서 돌아왔을 때 날짜가 바뀌었으면 새 할 일을 불러옴
+  const clock = useAppToday()
+  const loadedDay = data?.today
+  useEffect(() => {
+    if (loadedDay && loadedDay !== clock.today) reload()
+  }, [loadedDay, clock.today, reload])
 
   async function toggle(task: DailyTaskWithBook) {
     if (!data) return
@@ -143,10 +151,15 @@ export default function Today() {
 
       {/* D-day + 이번 주 완료율 */}
       <header className="flex items-center justify-between gap-4 rounded-xl border border-outline bg-card p-5">
-        <div>
-          <p className="text-caption text-ink-2">수능까지</p>
-          <p className="mt-1 text-num text-main">{ddayLabel(dday)}</p>
-          <p className="mt-2 text-caption text-ink-2">{formatKoreanDate(today)}</p>
+        <div className="min-w-0">
+          <p className="text-title font-bold text-ink">{formatKoreanDate(today)}</p>
+          {clock.earlyMorning && (
+            <p className="mt-1 text-caption leading-snug text-ink-2">
+              🌙 새벽이라 아직 어제 할 일이에요. 아침 6시에 새 할 일로 바뀌어요.
+            </p>
+          )}
+          <p className="mt-3 text-caption text-ink-2">수능까지</p>
+          <p className="text-num leading-tight text-main">{ddayLabel(dday)}</p>
         </div>
         <ProgressRing percent={weekRate}>
           <span className="text-title leading-none">{weekRate}%</span>

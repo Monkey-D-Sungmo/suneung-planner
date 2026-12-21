@@ -128,7 +128,10 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 과목: 국어, 수학, 영어, 한국사, 통합사회, 통합과학, 종합(봉투모의고사 등)
 - 교재 잠금: 같은 과목 안에서 `sort_order` 순서대로 열림 (시작한 앞 책만 막음)
 - 데이터 불러오기 함수는 `src/lib/data.ts` 에 모음, 날짜 계산은 `src/lib/date.ts`
-- **날짜는 전부 한국 시간(Asia/Seoul, UTC+9)**: '오늘'은 `todayString()`(= 지금 시각 + 9시간의 UTC 날짜) 한 곳에서만 정함 → 기기·서버 시간대가 UTC여도 같은 날짜. 날짜 계산은 'YYYY-MM-DD' 문자열을 UTC 자정으로 바꿔서 함. `toISOString()`·`getDate()` 같은 기기 시간대/UTC 변환은 쓰지 않음. DB 함수는 `current_date`·`now()` 로 날짜를 정하지 않고 앱이 보낸 `p_date` 만 씀
+- **날짜는 전부 한국 시간(Asia/Seoul, UTC+9), 하루는 아침 6시에 바뀜**: '오늘'은 `todayString()`(= 지금 시각 + 9시간 − `DAY_START_HOUR`(6)시간의 UTC 날짜, `src/lib/date.ts`) 한 곳에서만 정함 → 기기·서버 시간대가 UTC여도 같은 날짜. 새벽 0~6시는 아직 전날(날짜·D-day·할 일·이월·주간 범위·독서 기록 날짜 모두). 날짜 계산은 'YYYY-MM-DD' 문자열을 UTC 자정으로 바꿔서 함. `toISOString()`·`getDate()` 같은 기기 시간대/UTC 변환은 쓰지 않음. DB 함수는 `current_date`·`now()` 로 날짜를 정하지 않고 앱이 보낸 `p_date` 만 씀 (그래서 기준 시각을 바꿔도 SQL은 그대로)
+  - 오늘 화면: 맨 위 카드에 날짜를 크게(`text-title` 굵게), 새벽 0~6시엔 그 아래 "🌙 새벽이라 아직 어제 할 일이에요. 아침 6시에 새 할 일로 바뀌어요." (`isEarlyMorning`, `?date=` 테스트 중엔 숨김)
+  - `useAppToday()`(`src/lib/useAppToday.ts`): 30초마다·다른 앱에서 돌아올 때 시계를 다시 봄. 오늘 화면은 날짜가 바뀌면 할 일을 다시 불러오고, 독서 탭은 D-day만 바뀜. 다시 그리기만 해서 입력 중인 내용은 남음
+  - 기준 시각을 바꾸는 배포는 **한국 시간 6시~자정 사이에** (새벽에 하면 '오늘'이 하루 뒤로 갔다가 돌아와 그날 몫이 한 번 더 생김, `docs/time_check.md`)
 
 오늘 할 일 규칙 (`supabase/migrations/003_daily_tasks_logic.sql`):
 

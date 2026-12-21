@@ -14,6 +14,7 @@ import {
   updateReadingLog,
 } from '../../lib/data'
 import { appToday, formatShortDate } from '../../lib/date'
+import { useAppToday } from '../../lib/useAppToday'
 import { currentPage, finishedBooks, reachedEnd, readingNow } from '../../lib/reading'
 import { btnPrimary, btnSecondary, btnSmall, emptyClass, inputClass, labelClass } from '../../lib/ui'
 import type { ReadingBook, ReadingLog } from '../../types'
@@ -109,6 +110,7 @@ type Reload = () => Promise<void>
 
 /** 지금 읽는 책: 진도, '읽었어요' / '다 읽었어요', 읽은 기록 */
 function ReadingNowCard({ book, reload }: { book: ReadingBook; reload: Reload }) {
+  const { today } = useAppToday() // 날짜가 바뀌면 마감 D-day 도 바뀜 (입력 중인 내용은 그대로)
   // 열려 있는 입력칸 하나 (숫자 = 고치는 기록의 id)
   const [open, setOpen] = useState<'log' | 'finish' | 'edit' | number | null>(null)
   const close = () => setOpen(null)
@@ -127,7 +129,7 @@ function ReadingNowCard({ book, reload }: { book: ReadingBook; reload: Reload })
   const end = reachedEnd(book)
   return (
     <Card>
-      <ReadingProgress book={book} today={appToday()} />
+      <ReadingProgress book={book} today={today} />
 
       <div className="mt-4">
         {open === 'log' && !end ? (

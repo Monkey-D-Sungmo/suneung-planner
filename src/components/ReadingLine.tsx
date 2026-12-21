@@ -9,6 +9,7 @@ import type { DateString, ReadingBook } from '../types'
  * 따로 불러와서, 독서를 못 불러와도 오늘 할 일은 그대로 보임
  */
 export default function ReadingLine({ today }: { today: DateString }) {
+  // today 는 오늘 화면이 불러온 날짜. 날짜가 바뀌면 오늘 화면이 다시 불러오면서 같이 바뀜
   const [book, setBook] = useState<ReadingBook | null>(null)
   useEffect(() => {
     fetchReadingBooks()
