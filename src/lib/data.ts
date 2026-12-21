@@ -349,3 +349,23 @@ export async function deleteReadingLog(id: number): Promise<void> {
   const { error } = await supabase.from('reading_logs').delete().eq('id', id)
   if (error) throw new Error(`읽은 기록을 지우지 못했습니다: ${error.message}`)
 }
+
+// ─────────────────────────────────────────────
+// 일요일 '이번 주 복습' (할 일·진도와 따로. 줄이 있으면 한 것)
+// ─────────────────────────────────────────────
+
+/** weekStart = 그 주 월요일 */
+export async function fetchWeeklyReviewDone(weekStart: DateString): Promise<boolean> {
+  const { data, error } = await supabase.from('weekly_reviews').select('week_start').eq('week_start', weekStart)
+  if (error) throw new Error(`복습 기록을 불러오지 못했습니다: ${error.message}`)
+  return data.length > 0
+}
+
+export async function setWeeklyReviewDone(weekStart: DateString, done: boolean, today: DateString): Promise<void> {
+  const { error } = done
+    ? await supabase
+        .from('weekly_reviews')
+        .upsert({ week_start: weekStart, done_on: today }, { onConflict: 'student_id,week_start', ignoreDuplicates: true })
+    : await supabase.from('weekly_reviews').delete().eq('week_start', weekStart)
+  if (error) throw new Error(`복습 체크를 저장하지 못했습니다: ${error.message}`)
+}

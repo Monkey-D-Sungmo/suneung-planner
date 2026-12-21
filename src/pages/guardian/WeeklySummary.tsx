@@ -32,6 +32,8 @@ import type {
   Phase,
 } from '../../types'
 import ReadingCard from './ReadingCard'
+import ReviewStatusCard from './ReviewStatusCard'
+import { reviewRanges } from '../../lib/review'
 
 type Base = {
   phases: Phase[]
@@ -141,7 +143,16 @@ export default function WeeklySummary() {
       {!base || !weekTasks ? (
         <p className="mt-6 text-ink-2">불러오는 중…</p>
       ) : (
-        <WeekContent base={base} summary={summarizeWeek(weekTasks, weekStart)} weekStart={weekStart} />
+        <>
+          <div className="mt-3">
+            <ReviewStatusCard
+              weekStart={weekStart}
+              isThisWeek={isThisWeek}
+              hasStudied={reviewRanges(weekTasks, weekStart).length > 0}
+            />
+          </div>
+          <WeekContent base={base} summary={summarizeWeek(weekTasks, weekStart)} weekStart={weekStart} />
+        </>
       )}
     </div>
   )

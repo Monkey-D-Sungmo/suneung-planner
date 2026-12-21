@@ -1,4 +1,4 @@
-import type { DailyTaskWithBook, PlanDay } from '../types'
+import type { Book, DailyTaskWithBook, PlanDay } from '../types'
 import { withUnit } from './subjects'
 
 /** 단원 번호는 책처럼 두 자리로: 1 → 01 */
@@ -15,15 +15,12 @@ function toRuns(numbers: number[]): [number, number][] {
   return runs
 }
 
-/** 오늘 할 범위: '오리엔테이션', '2~3강', 'Day 1~3', '08단원 + Ⅰ단원 총정리' */
-export function taskRange(task: DailyTaskWithBook): string {
-  const { unit, has_ot } = task.book
-  if (task.units.length === 0) return withUnit(task.amount, unit)
-
+/** 번호 목록 → 범위 글자: '오리엔테이션 + 1강', '2~3강', 'Day 1~3, 6', '01~02단원' */
+export function unitsLabel(units: number[], { unit, has_ot }: Pick<Book, 'unit' | 'has_ot'>): string {
   const parts: string[] = []
-  if (has_ot && task.units.includes(1)) parts.push('오리엔테이션')
+  if (has_ot && units.includes(1)) parts.push('오리엔테이션')
   // OT 있는 책은 번호 2가 1강
-  const numbers = has_ot ? task.units.filter((n) => n > 1).map((n) => n - 1) : task.units
+  const numbers = has_ot ? units.filter((n) => n > 1).map((n) => n - 1) : units
   if (numbers.length > 0) {
     const show = (n: number) => (unit === '단원' ? pad(n) : String(n))
     const range = toRuns(numbers)
@@ -31,8 +28,14 @@ export function taskRange(task: DailyTaskWithBook): string {
       .join(', ')
     parts.push(unit === 'Day' ? `Day ${range}` : `${range}${unit}`)
   }
-  if (task.extra) parts.push(task.extra)
   return parts.join(' + ')
+}
+
+/** 오늘 할 범위: 번호 범위 + 덧붙는 말 ('08단원 + Ⅰ단원 총정리') */
+export function taskRange(task: DailyTaskWithBook): string {
+  if (task.units.length === 0) return withUnit(task.amount, task.book.unit)
+  const range = unitsLabel(task.units, task.book)
+  return task.extra ? `${range} + ${task.extra}` : range
 }
 
 /** 진도표 → 설정 화면 글 (한 줄 = 하루): '01~02', '08 + Ⅰ단원 총정리' */

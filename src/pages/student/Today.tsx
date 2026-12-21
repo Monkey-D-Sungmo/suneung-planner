@@ -6,6 +6,7 @@ import ProgressRing from '../../components/ProgressRing'
 import ReadingLine from '../../components/ReadingLine'
 import SubjectTag from '../../components/SubjectTag'
 import TestDateBanner from '../../components/TestDateBanner'
+import WeeklyReviewCard from '../../components/WeeklyReviewCard'
 import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
   CARRY_WARNING_DAYS,
@@ -14,10 +15,13 @@ import {
   examDay,
   fetchDailyTasks,
   fetchPhases,
+  fetchWeeklyReviewDone,
   generateDailyTasks,
   setTaskDone,
+  setWeeklyReviewDone,
 } from '../../lib/data'
 import { taskRange } from '../../lib/plan'
+import { isSunday, reviewRanges, type ReviewSubject } from '../../lib/review'
 import { useAppToday } from '../../lib/useAppToday'
 import type { DailyTaskWithBook, DateString } from '../../types'
 import { btnPrimary } from '../../lib/ui'
@@ -30,6 +34,8 @@ type Loaded = {
   otherWeekTasks: DailyTaskWithBook[]
   /** 교재 탭에서 시작한 책 수 (0이면 대기 화면) */
   startedCount: number
+  /** 일요일의 '이번 주 복습' (일요일이 아니거나 월~토에 체크한 게 없으면 null) */
+  review: { subjects: ReviewSubject[]; done: boolean } | null
 }
 
 /** 이월된 일 먼저(오래된 순), 그다음 교재 순서 */
@@ -51,6 +57,14 @@ async function load(): Promise<Loaded> {
     fetchDailyTasks(week.start, week.end),
     countStartedBooks(),
   ])
+  const subjects = isSunday(today) ? reviewRanges(weekTasks, week.start) : []
+  // 복습 기록을 못 불러와도 오늘 할 일은 그대로 보이게 (체크할 때 오류가 나면 그때 알려 줌)
+  const reviewDone =
+    subjects.length > 0 &&
+    (await fetchWeeklyReviewDone(week.start).catch((e: Error) => {
+      console.error(e.message)
+      return false
+    }))
   const exam = examDay(phases)
   return {
     today,
@@ -58,6 +72,7 @@ async function load(): Promise<Loaded> {
     todayTasks: sortTasks(weekTasks.filter((t) => t.task_date === today)),
     otherWeekTasks: weekTasks.filter((t) => t.task_date !== today),
     startedCount,
+    review: subjects.length > 0 ? { subjects, done: reviewDone } : null,
   }
 }
 
@@ -103,6 +118,19 @@ export default function Today() {
     }
   }
 
+  async function toggleReview() {
+    if (!data?.review) return
+    const next = !data.review.done
+    const flip = (done: boolean) => setData((d) => d && { ...d, review: d.review && { ...d.review, done } })
+    flip(next)
+    try {
+      await setWeeklyReviewDone(weekRange(data.today).start, next, data.today)
+    } catch (e) {
+      flip(!next)
+      setError((e as Error).message)
+    }
+  }
+
   if (!data) {
     return (
       <section className="flex flex-col gap-4">
@@ -112,7 +140,7 @@ export default function Today() {
     )
   }
 
-  const { today, dday, todayTasks, otherWeekTasks, startedCount } = data
+  const { today, dday, todayTasks, otherWeekTasks, startedCount, review } = data
   const weekTasks = [...otherWeekTasks, ...todayTasks]
   const weekDone = weekTasks.filter((t) => t.done).length
   const weekRate = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0
@@ -191,6 +219,9 @@ export default function Today() {
           </div>
         </div>
       )}
+
+      {/* 일요일: 이월보다 위. 완료 개수·완료율에는 안 들어감 */}
+      {review && <WeeklyReviewCard subjects={review.subjects} done={review.done} onToggle={toggleReview} />}
 
       {startedCount === 0 && todayTasks.length === 0 ? (
         // 대기 화면: 아직 시작한 책이 없음

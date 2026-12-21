@@ -82,6 +82,7 @@
 6. **주간 요약(보호자)**: 완료율, 공부한 날 수, 이번 주 잘한 점, 최근 모의고사
 7. **교재 목록·시작하기** (배포 후 추가): 단계별 책 카드, 정가·출간 상태, '시작하기' 버튼(누르면 샀음 + 시작 → 그 책의 할 일이 만들어짐), 알라딘 검색 링크. 보호자는 읽기만
 8. **독서** (배포 후 추가): 하루 분량 없이 마감날만. '읽었어요'(쪽 + 한 문장), '다 읽었어요'(전체 소감), 다 읽은 책이 쌓임. 보호자는 읽기만
+9. **일요일 '이번 주 복습'** (배포 후 추가): 월~토에 체크한 범위를 과목별로 모은 카드, 체크 한 번. 보호자는 했음/아직만 봄
 
 ## 만들지 않는 것
 
@@ -161,6 +162,14 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 이월: 지난 날짜의 못 한 일을 오늘로 옮기고 `carried_over = true`. 같은 교재 이월분은 합침. `planned_date`(처음 계획일)로 며칠째인지 계산, 3일 이상이면 안내
 - 이번 주 완료율 = 이번 주(월~일) 할 일 중 완료한 개수 비율
 
+일요일 '이번 주 복습' (`supabase/migrations/016_weekly_review.sql`, 계산은 `src/lib/review.ts`):
+
+- 할 일(`daily_tasks`)이 아님 → 교재 진도·이월·이월 3일 경고·주간 완료율·오늘 완료 개수에 넣지 않음. 못 해도 월요일로 넘어가지 않음
+- 저장하는 것은 했는지뿐: `weekly_reviews`(student_id, week_start = 그 주 월요일, done_on). 줄이 있으면 했음, 체크를 풀면 줄을 지움
+- 범위는 저장하지 않고 그 주 월~토에 체크한 할 일의 `units` 를 책별로 합쳐 계산(`reviewRanges`). 강의도 들었으면 오리엔테이션은 뺌, '총정리' 같은 덧붙는 말도 뺌
+- 오늘 화면(`WeeklyReviewCard`): 일요일에만, 이월보다 위, 메인 색 연한 바탕. 월~토에 체크한 게 없으면 안 보임. 체크하면 초록 테두리 한 줄로 접힘(다시 누르면 풀림)
+- 보호자 주간 요약(`ReviewStatusCard`): 이번 주는 했음/아직, 지난 주는 했음/안 함/복습할 것 없음
+
 독서 (`supabase/migrations/013_reading.sql`, 계산은 `src/lib/reading.ts`):
 
 - 공부 교재와 완전히 따로: `reading_books`(title, author, total_pages, started_on, due_date, finished_on, review), `reading_logs`(book_id, log_date, page, note). 오늘 할 일·완료율·공부한 날에 넣지 않음
@@ -176,7 +185,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 모의고사 화면은 Recharts가 커서 따로 불러옴 (`lazy`)
 - 주간 요약 계산은 `src/lib/summary.ts`: 완료율(목표 70%), 공부한 날 = 할 일을 하나라도 끝낸 날(목표 5일), 잘한 점 = 끝낸 할 일이 가장 많은 과목 + 그 주 안의 최장 연속 공부일
 - 설정: 단계 기간(마지막 단계 종료일 = 수능일), 목표 등급(고르면 바로 저장), 교재 추가·수정·삭제. 전체 분량은 끝낸 양보다 작게 못 함
-- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 (**015 뒤에는 008~012를 다시 실행하지 않음**: 계산이 옛 방식으로 덮임. 실수로 했으면 012 → 014 → 015를 한 번씩 더. 011은 seed의 책 이름을 찾아 바꾸므로 seed의 옛 이름은 그대로 둠. 005·007은 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음. 007은 확률과 통계 정가 14,000원도 넣음)
+- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 → 016 (**015 뒤에는 008~012를 다시 실행하지 않음**: 계산이 옛 방식으로 덮임. 실수로 했으면 012 → 014 → 015를 한 번씩 더. 011은 seed의 책 이름을 찾아 바꾸므로 seed의 옛 이름은 그대로 둠. 005·007은 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음. 007은 확률과 통계 정가 14,000원도 넣음)
 - 교재 목록을 바꿀 때: 새 migration(이미 있는 진도·샀음·완료한 할 일은 유지, 잠긴 교재의 못 한 할 일만 정리) + 위 '시작 교재 목록' 표를 함께 고친다
 
 교재 목록 (`supabase/migrations/006_books_purchase.sql`, 시작하기는 010):
@@ -212,7 +221,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 실행: `npm run dev` / 빌드 확인: `npm run build`
 - Supabase 키는 `.env`에만 둔다 (`.env.example` 참고). `.env`는 git에 올리지 않는다
 - DB 변경은 `supabase/migrations/`에 SQL 파일로 남기고 Supabase SQL Editor에서 실행한다
-- 테스트 날짜: dev 서버에서 주소 뒤에 `?date=2027-01-05` → 그 날짜를 오늘로 사용, `?date=today` 로 해제. 진도 초기화는 `supabase/dev_reset_progress.sql`
+- 테스트 날짜: dev 서버에서 주소 뒤에 `?date=2027-01-05` → 그 날짜를 오늘로 사용, `?date=today` 로 해제. **개발 서버도 진짜 DB를 씀 → 학생이 쓰는 동안에는 학생 계정으로 `?date=` 를 쓰지 않음** (못 한 할 일이 그 날짜로 옮겨짐). 진도 초기화는 `supabase/dev_reset_progress.sql`
 - 폴더: `src/lib`(Supabase 클라이언트), `src/auth`(로그인 상태), `src/pages/student`, `src/pages/guardian`
 - 배포: GitHub → Vercel 자동 배포. Vercel 환경변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (바꾸면 Redeploy). `vercel.json`은 새로고침 404 방지용 (모든 주소 → index.html). Node 버전은 `package.json`의 `engines`(22.x)
 - 보호자 권한 점검: `supabase/check_rls_guardian.sql` (바뀐 행이 모두 0이면 통과, 실행 후 자동으로 되돌림)
