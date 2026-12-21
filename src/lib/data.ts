@@ -21,7 +21,7 @@ import { supabase } from './supabase'
 export { todayString } from './date'
 
 const BOOK_COLUMNS =
-  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, target_date, target_days, has_ot, memo, needs_prev'
+  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, target_date, target_days, has_ot, memo, needs_prev, plan'
 
 /** 학습 단계 전체 (순서대로) */
 export async function fetchPhases(): Promise<Phase[]> {
@@ -71,7 +71,7 @@ export async function fetchDailyTasks(
   const { data, error } = await supabase
     .from('daily_tasks')
     .select(
-      'id, student_id, task_date, book_id, amount, done, carried_over, planned_date, is_ot, book:books(id, title, subject, unit, sort_order, memo)',
+      'id, student_id, task_date, book_id, amount, done, carried_over, planned_date, units, extra, book:books(id, title, subject, unit, sort_order, memo, has_ot)',
     )
     .gte('task_date', from)
     .lte('task_date', to)

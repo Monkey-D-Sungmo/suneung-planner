@@ -14,6 +14,7 @@ import {
   updateBook,
   updatePhaseDates,
 } from '../../lib/data'
+import { parsePlan, planToText } from '../../lib/plan'
 import { BOOK_SUBJECTS, BOOK_UNITS, EXAM_SUBJECTS, withUnit } from '../../lib/subjects'
 import { subjectVar } from '../../lib/theme'
 import { btnPrimary, btnSecondary, inputClass, labelClass } from '../../lib/ui'
@@ -328,6 +329,7 @@ function BookEditor({
     target_date: book?.target_date ?? '',
     has_ot: book?.has_ot ?? false,
     memo: book?.memo ?? '',
+    plan: planToText(book?.plan ?? null),
   })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -338,6 +340,13 @@ function BookEditor({
     if (!Number.isInteger(total) || total <= 0) return setError('전체 분량은 1 이상의 숫자로 입력해 주세요.')
     if (book && total < book.completed)
       return setError(`이미 ${withUnit(book.completed, book.unit)}를 끝냈어요. 그보다 작게 할 수 없어요.`)
+
+    let plan: BookInput['plan']
+    try {
+      plan = parsePlan(form.plan, form.has_ot ? total - 1 : total)
+    } catch (e) {
+      return setError((e as Error).message)
+    }
 
     const values: BookInput = {
       phase_id: phase.id,
@@ -351,6 +360,7 @@ function BookEditor({
       target_date: form.target_date || null,
       has_ot: form.has_ot,
       memo: form.memo.trim() || null,
+      plan,
     }
     setBusy(true)
     setError(null)
@@ -455,11 +465,13 @@ function BookEditor({
           />
         </label>
         <p className="mt-1 flex min-h-6 items-center justify-between gap-2 text-caption text-ink-3">
-          {form.target_date
-            ? '이 날까지 끝나게 하루 분량을 나눠요 (다음 날 할 일부터)'
-            : book?.target_days
-              ? `비어 있으면 시작한 날부터 ${book.target_days}일 안에 끝나게 나눠요`
-              : '비어 있으면 단계 기간에 맞춰 자동으로 정해요'}
+          {form.plan.trim()
+            ? '진도표가 있어서 이 날짜 대신 진도표대로 나와요'
+            : form.target_date
+              ? '이 날까지 끝나게 하루 분량을 나눠요 (다음 날 할 일부터)'
+              : book?.target_days
+                ? `비어 있으면 시작한 날부터 ${book.target_days}일 안에 끝나게 나눠요`
+                : '비어 있으면 단계 기간에 맞춰 자동으로 정해요'}
           {form.target_date && (
             <button
               type="button"
@@ -489,8 +501,23 @@ function BookEditor({
           onChange={(e) => setForm({ ...form, has_ot: e.target.checked })}
           className="size-5 accent-[var(--main-btn)]"
         />
-        OT 있음 (첫날은 OT 1강만)
+        OT 있음 (첫날은 오리엔테이션만, 전체 분량에 포함)
       </label>
+      <div>
+        <label className={labelClass}>
+          진도표 (한 줄 = 하루, 없으면 비워 두기)
+          <textarea
+            rows={form.plan ? 6 : 2}
+            placeholder={'01~02\n03 + 1단원 총정리'}
+            value={form.plan}
+            onChange={(e) => setForm({ ...form, plan: e.target.value })}
+            className={`${input} py-2.5`}
+          />
+        </label>
+        <p className="mt-1 text-caption text-ink-3">
+          적어 두면 자동으로 나누지 않고 하루에 한 줄씩 나와요. 못 한 날은 다음 날로 밀려요.
+        </p>
+      </div>
       <label className="flex min-h-11 items-center gap-2.5 text-body">
         <input
           type="checkbox"

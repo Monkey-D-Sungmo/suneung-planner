@@ -11,7 +11,7 @@ export type Profile = {
 export type Subject = '국어' | '수학' | '영어' | '한국사' | '통합사회' | '통합과학' | '종합'
 /** 모의고사 점수를 입력하는 과목 ('종합' 제외) */
 export type ExamSubject = Exclude<Subject, '종합'>
-export type BookUnit = '강' | '쪽' | 'Day'
+export type BookUnit = '강' | '쪽' | 'Day' | '단원'
 
 /** 날짜는 'YYYY-MM-DD' 문자열 */
 export type DateString = string
@@ -26,6 +26,9 @@ export type Phase = {
   goal: string
   sort_order: number
 }
+
+/** 진도표 한 줄 = 하루. 번호는 책에 적힌 번호 (OT 는 세지 않음) */
+export type PlanDay = { from: number; to: number; extra?: string }
 
 /** books: 교재. 같은 과목 안에서는 sort_order 순서대로 열림 */
 export type Book = {
@@ -53,8 +56,10 @@ export type Book = {
   target_date: DateString | null
   /** 시작일부터 며칠 안에 끝낼지 (target_date 가 없을 때) */
   target_days: number | null
-  /** OT 있음: 첫날은 OT 1강만 */
+  /** OT 있음: 첫날은 오리엔테이션만, 다음 날부터 1강 (total 에 OT 포함) */
   has_ot: boolean
+  /** 진도표 (있으면 자동으로 나누지 않고 이대로) */
+  plan: PlanDay[] | null
   /** 오늘 화면에 말풍선으로 보이는 짧은 메모 */
   memo: string | null
   /** 앞 책을 꼭 끝내야 시작할 수 있음 (예: 2회독) */
@@ -72,8 +77,10 @@ export type DailyTask = {
   carried_over: boolean
   /** 처음 계획된 날짜. 이월돼도 그대로라서 며칠째 이월인지 알 수 있음 */
   planned_date: DateString
-  /** OT 1강 */
-  is_ot: boolean
+  /** 할 일의 번호 목록 (책의 처음부터 센 순서. OT 있는 책은 1 = OT, 2 = 1강) */
+  units: number[]
+  /** 덧붙는 말 (예: 'Ⅰ단원 총정리') */
+  extra: string | null
 }
 
 /** 교재 + 잠금 여부 (book_status 뷰) */
@@ -81,7 +88,7 @@ export type BookStatus = Book & { unlocked: boolean }
 
 /** 할 일 + 교재 정보 (화면에 책 이름을 보여 줄 때) */
 export type DailyTaskWithBook = DailyTask & {
-  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order' | 'memo'>
+  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order' | 'memo' | 'has_ot'>
 }
 
 /** mock_exams: 모의고사 회차 */
@@ -143,4 +150,5 @@ export type BookInput = Pick<
   | 'target_date'
   | 'has_ot'
   | 'memo'
+  | 'plan'
 >

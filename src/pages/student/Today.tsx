@@ -16,6 +16,7 @@ import {
   generateDailyTasks,
   setTaskDone,
 } from '../../lib/data'
+import { taskRange } from '../../lib/plan'
 import type { DailyTaskWithBook, DateString } from '../../types'
 import { btnPrimary } from '../../lib/ui'
 
@@ -260,15 +261,10 @@ function TaskRow({
               {task.carried_over && (
                 <span className="text-caption font-semibold text-warn-ink">이월{days > 0 ? ` · ${days}일째` : ''}</span>
               )}
-              {task.is_ot && <span className="rounded-md bg-main-soft px-1.5 text-caption font-semibold text-main">OT</span>}
             </span>
-            <span className={`mt-1 block text-body leading-snug font-medium ${task.done ? 'line-through' : ''}`}>{task.book.title}</span>
-          </span>
-          <span
-            className={`shrink-0 text-title tabular-nums transition-opacity duration-200 ${task.done ? 'opacity-40' : ''}`}
-          >
-            {task.amount}
-            <span className={`${task.book.unit === 'Day' ? 'ml-1' : 'ml-0.5'} text-caption font-medium text-ink-2`}>{task.book.unit}</span>
+            <span className="mt-1 block text-body leading-snug text-ink-2">{task.book.title}</span>
+            {/* 완료해도 취소선은 긋지 않음: '2~3강'의 ~ 와 겹쳐 안 읽힘 */}
+            <span className="mt-0.5 block text-title leading-snug tabular-nums">{taskRange(task)}</span>
           </span>
           <span
             aria-hidden
@@ -280,7 +276,7 @@ function TaskRow({
           </span>
         </span>
         {memo && (
-          // 말풍선: 위쪽 꼬리가 책 이름을 가리킴
+          // 말풍선: 위쪽 꼬리가 할 일을 가리킴
           <span className="relative mt-2.5 block rounded-xl bg-main-soft px-3 py-2 text-caption font-medium text-ink">
             <span aria-hidden className="absolute -top-1 left-4 size-2.5 rotate-45 rounded-[2px] bg-main-soft" />
             <span className="relative">{memo}</span>

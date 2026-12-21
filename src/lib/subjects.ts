@@ -6,7 +6,7 @@ export const EXAM_SUBJECTS: ExamSubject[] = ['국어', '수학', '영어', '한�
 /** 교재 과목 ('종합' = 봉투모의고사처럼 여러 과목) */
 export const BOOK_SUBJECTS: Subject[] = [...EXAM_SUBJECTS, '종합']
 
-export const BOOK_UNITS: BookUnit[] = ['강', '쪽', 'Day']
+export const BOOK_UNITS: BookUnit[] = ['강', '단원', '쪽', 'Day']
 
 /** 분량 표시: 5강, 30쪽, 3 Day (Day 만 띄어 씀) */
 export const withUnit = (amount: number | string, unit: BookUnit) => (unit === 'Day' ? `${amount} Day` : `${amount}${unit}`)
