@@ -95,6 +95,26 @@ export type DailyTaskWithBook = DailyTask & {
   book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order' | 'memo' | 'has_ot'>
 }
 
+/** study_sessions: 공부한 한 구간 (시작 ~ 멈춤 또는 완료). 시각은 DB 서버 시각 */
+export type StudySession = {
+  id: number
+  /** 그날 못 끝내서 이월됐거나 시작을 취소한 할 일이면 null */
+  task_id: number | null
+  book_id: number
+  /** 공부한 날 (이월돼도 그대로) */
+  study_date: DateString
+  units: number[]
+  extra: string | null
+  started_at: string
+  /** null = 지금 진행 중 */
+  ended_at: string | null
+  /** '응, 공부 중'을 마지막으로 누른 시각 */
+  confirmed_at: string | null
+  /** 끝난 시간을 고쳤음 */
+  edited: boolean
+  book: Pick<Book, 'title' | 'subject' | 'unit' | 'has_ot'>
+}
+
 /** mock_exams: 모의고사 회차 */
 export type MockExam = {
   id: number

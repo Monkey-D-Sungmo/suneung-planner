@@ -1,27 +1,35 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import ErrorBox from '../../components/ErrorBox'
 import { CheckIcon } from '../../components/icons'
 import ProgressRing from '../../components/ProgressRing'
 import ReadingLine from '../../components/ReadingLine'
-import SubjectTag from '../../components/SubjectTag'
+import StudyPrompt from '../../components/StudyPrompt'
+import TaskRow from '../../components/TaskRow'
 import TestDateBanner from '../../components/TestDateBanner'
 import WeeklyReviewCard from '../../components/WeeklyReviewCard'
 import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
   CARRY_WARNING_DAYS,
   carriedDays,
+  confirmStudy,
   countStartedBooks,
   examDay,
   fetchDailyTasks,
   fetchPhases,
+  fetchStudy,
   fetchWeeklyReviewDone,
+  finishStudy,
+  fixStudyEnd,
   generateDailyTasks,
+  pauseStudy,
   setTaskDone,
   setWeeklyReviewDone,
+  startStudy,
+  type StudyData,
 } from '../../lib/data'
-import { taskRange } from '../../lib/plan'
 import { isSunday, reviewRanges, type ReviewSubject } from '../../lib/review'
+import { formatMinutes, needsAnswer, onDate, totalMinutes } from '../../lib/study'
 import { useAppToday } from '../../lib/useAppToday'
 import type { DailyTaskWithBook, DateString } from '../../types'
 import { btnPrimary } from '../../lib/ui'
@@ -36,7 +44,16 @@ type Loaded = {
   startedCount: number
   /** 일요일의 '이번 주 복습' (일요일이 아니거나 월~토에 체크한 게 없으면 null) */
   review: { subjects: ReviewSubject[]; done: boolean } | null
+  /** 오늘 공부 시간 + 진행 중인 것. 못 불러왔으면 null (체크는 '시간 없이 완료'로 할 수 있음) */
+  study: StudyData | null
 }
+
+/** 공부 시간을 못 불러와도 오늘 할 일은 그대로 보이게 */
+const loadStudy = (today: DateString) =>
+  fetchStudy(today, today).catch((e: Error) => {
+    console.error(e.message)
+    return null
+  })
 
 /** 이월된 일 먼저(오래된 순), 그다음 교재 순서 */
 function sortTasks(tasks: DailyTaskWithBook[]) {
@@ -52,10 +69,11 @@ async function load(): Promise<Loaded> {
   const today = appToday()
   await generateDailyTasks(today)
   const week = weekRange(today)
-  const [phases, weekTasks, startedCount] = await Promise.all([
+  const [phases, weekTasks, startedCount, study] = await Promise.all([
     fetchPhases(),
     fetchDailyTasks(week.start, week.end),
     countStartedBooks(),
+    loadStudy(today),
   ])
   const subjects = isSunday(today) ? reviewRanges(weekTasks, week.start) : []
   // 복습 기록을 못 불러와도 오늘 할 일은 그대로 보이게 (체크할 때 오류가 나면 그때 알려 줌)
@@ -73,6 +91,7 @@ async function load(): Promise<Loaded> {
     otherWeekTasks: weekTasks.filter((t) => t.task_date !== today),
     startedCount,
     review: subjects.length > 0 ? { subjects, done: reviewDone } : null,
+    study,
   }
 }
 
@@ -98,24 +117,44 @@ export default function Today() {
     if (loadedDay && loadedDay !== clock.today) reload()
   }, [loadedDay, clock.today, reload])
 
-  async function toggle(task: DailyTaskWithBook) {
-    if (!data) return
-    const next = !task.done
-    // 먼저 화면부터 바꿔서 바로 반응하게 하고, 저장이 실패하면 되돌림
+  // 다른 앱에서 돌아오면 공부 시간과 서버 시각을 다시 받음 (휴대폰이 잠든 동안 멈춘 시계를 맞춤)
+  const refreshStudy = useCallback(async (today: DateString) => {
+    const study = await loadStudy(today)
+    if (study) setData((d) => (d?.today === today ? { ...d, study } : d))
+  }, [])
+  useEffect(() => {
+    if (!loadedDay) return
+    const onVisible = () => document.visibilityState === 'visible' && refreshStudy(loadedDay)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [loadedDay, refreshStudy])
+
+  // 저장하는 동안 버튼을 잠가서 두 번 눌리지 않게
+  const [busy, setBusy] = useState(false)
+  const promptRef = useRef<HTMLDivElement>(null)
+
+  /** 저장 → 공부 시간 다시 불러오기. 체크가 바뀌는 일은 화면부터 바꾸고, 실패하면 되돌림 */
+  async function act(save: () => Promise<void>, check?: { taskId: number; done: boolean }) {
+    if (!data || busy) return
     const flip = (done: boolean) =>
+      check &&
       setData((d) =>
         d && {
           ...d,
-          todayTasks: d.todayTasks.map((t) => (t.id === task.id ? { ...t, done } : t)),
+          todayTasks: d.todayTasks.map((t) => (t.id === check.taskId ? { ...t, done } : t)),
         },
       )
-    flip(next)
+    setBusy(true)
+    flip(check?.done ?? false)
     try {
-      await setTaskDone(task.id, next)
+      await save()
+      setError(null)
     } catch (e) {
-      flip(!next)
+      flip(!check?.done)
       setError((e as Error).message)
     }
+    await refreshStudy(data.today)
+    setBusy(false)
   }
 
   async function toggleReview() {
@@ -140,7 +179,38 @@ export default function Today() {
     )
   }
 
-  const { today, dday, todayTasks, otherWeekTasks, startedCount, review } = data
+  const { today, dday, todayTasks, otherWeekTasks, startedCount, review, study } = data
+  const now = study?.now() ?? 0
+  const running = study?.sessions.find((s) => s.ended_at === null)
+  const mustAnswer = running !== undefined && needsAnswer(running, now)
+  // 켜 둔 채 아침 6시가 지나 이월됐거나 책 시작을 취소해서, 오늘 목록에 맞는 할 일이 없는 경우
+  const runningTask = running && todayTasks.find((t) => t.id === running.task_id && !t.done)
+  const studiedToday = study ? totalMinutes(onDate(study.sessions, today), now) : null
+
+  /** 2시간 넘게 켜 둔 게 있으면 먼저 답하게 위로 데려감 */
+  function askFirst() {
+    if (mustAnswer) promptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    return mustAnswer
+  }
+
+  const row = (task: DailyTaskWithBook) => (
+    <TaskRow
+      key={task.id}
+      task={task}
+      today={today}
+      showMemo={memoTaskIds.has(task.id)}
+      sessions={study && study.sessions.filter((s) => s.task_id === task.id)}
+      now={now}
+      busy={busy}
+      onStart={() => askFirst() || act(() => startStudy(task.id))}
+      onPause={() => running && (askFirst() || act(() => pauseStudy(running.id)))}
+      onFinish={() =>
+        (task.id === running?.task_id && askFirst()) ||
+        act(() => (study ? finishStudy(task.id) : setTaskDone(task.id, true)), { taskId: task.id, done: true })
+      }
+      onUndo={() => act(() => setTaskDone(task.id, false), { taskId: task.id, done: false })}
+    />
+  )
   const weekTasks = [...otherWeekTasks, ...todayTasks]
   const weekDone = weekTasks.filter((t) => t.done).length
   const weekRate = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0
@@ -188,6 +258,11 @@ export default function Today() {
           )}
           <p className="mt-3 text-caption text-ink-2">수능까지</p>
           <p className="text-num leading-tight text-main">{ddayLabel(dday)}</p>
+          {studiedToday !== null && (
+            <p className="mt-2 text-caption text-ink-2">
+              오늘 공부 시간 <b className="text-body font-semibold text-ink tabular-nums">{formatMinutes(studiedToday)}</b>
+            </p>
+          )}
         </div>
         <ProgressRing percent={weekRate}>
           <span className="text-title leading-none">{weekRate}%</span>
@@ -207,6 +282,21 @@ export default function Today() {
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
+
+      {running && (mustAnswer || !runningTask) && (
+        <div ref={promptRef}>
+          <StudyPrompt
+            key={running.id}
+            session={running}
+            now={now}
+            mustAnswer={mustAnswer}
+            busy={busy}
+            onStill={() => act(() => confirmStudy(running.id))}
+            onPause={() => act(() => pauseStudy(running.id))}
+            onFixEnd={(endedAt) => act(() => fixStudyEnd(running.id, endedAt))}
+          />
+        </div>
+      )}
 
       {allDone && (
         <div className="animate-rise-in flex items-center gap-3 rounded-xl border border-ok bg-ok-soft p-4">
@@ -244,16 +334,12 @@ export default function Today() {
         <div className="flex flex-col gap-5">
           {carried.length > 0 && (
             <TaskGroup title="밀린 일" note="먼저 끝내요">
-              {carried.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} showMemo={memoTaskIds.has(task.id)} onToggle={() => toggle(task)} />
-              ))}
+              {carried.map(row)}
             </TaskGroup>
           )}
           {fresh.length > 0 && (
             <TaskGroup title={carried.length > 0 ? '오늘 분량' : undefined}>
-              {fresh.map((task) => (
-                <TaskRow key={task.id} task={task} today={today} showMemo={memoTaskIds.has(task.id)} onToggle={() => toggle(task)} />
-              ))}
+              {fresh.map(row)}
             </TaskGroup>
           )}
         </div>
@@ -275,62 +361,6 @@ function TaskGroup({ title, note, children }: { title?: string; note?: string; c
       )}
       <ul className="flex flex-col gap-3">{children}</ul>
     </div>
-  )
-}
-
-function TaskRow({
-  task,
-  today,
-  showMemo,
-  onToggle,
-}: {
-  task: DailyTaskWithBook
-  today: DateString
-  showMemo: boolean
-  onToggle: () => void
-}) {
-  const days = carriedDays(task, today)
-  const memo = showMemo ? task.book.memo?.trim() : ''
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-pressed={task.done}
-        className={`block min-h-[72px] w-full rounded-xl border bg-card px-4 py-3 text-left transition-all duration-200 active:scale-[0.985] ${
-          task.done ? 'border-ok' : task.carried_over ? 'border-2 border-warn' : 'border-outline'
-        }`}
-      >
-        <span className="flex items-center gap-3">
-          <span className={`block min-w-0 flex-1 transition-opacity duration-200 ${task.done ? 'opacity-45' : ''}`}>
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <SubjectTag subject={task.book.subject} plain />
-              {task.carried_over && (
-                <span className="text-caption font-semibold text-warn-ink">이월{days > 0 ? ` · ${days}일째` : ''}</span>
-              )}
-            </span>
-            <span className="mt-1 block text-body leading-snug text-ink-2">{task.book.title}</span>
-            {/* 완료해도 취소선은 긋지 않음: '2~3강'의 ~ 와 겹쳐 안 읽힘 */}
-            <span className="mt-0.5 block text-title leading-snug tabular-nums">{taskRange(task)}</span>
-          </span>
-          <span
-            aria-hidden
-            className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-200 ${
-              task.done ? 'border-ok bg-ok text-white' : 'border-line-strong'
-            }`}
-          >
-            {task.done && <CheckIcon className="animate-check-pop" />}
-          </span>
-        </span>
-        {memo && (
-          // 말풍선: 위쪽 꼬리가 할 일을 가리킴
-          <span className="relative mt-2.5 block rounded-xl bg-main-soft px-3 py-2 text-caption font-medium text-ink">
-            <span aria-hidden className="absolute -top-1 left-4 size-2.5 rotate-45 rounded-[2px] bg-main-soft" />
-            <span className="relative">{memo}</span>
-          </span>
-        )}
-      </button>
-    </li>
   )
 }
 

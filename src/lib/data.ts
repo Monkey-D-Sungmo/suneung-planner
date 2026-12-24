@@ -15,6 +15,7 @@ import type {
   ReadingBook,
   ReadingBookInput,
   ReadingLog,
+  StudySession,
   Subject,
   TargetGrade,
 } from '../types'
@@ -369,3 +370,47 @@ export async function setWeeklyReviewDone(weekStart: DateString, done: boolean, 
     : await supabase.from('weekly_reviews').delete().eq('week_start', weekStart)
   if (error) throw new Error(`복습 체크를 저장하지 못했습니다: ${error.message}`)
 }
+
+// ─────────────────────────────────────────────
+// 공부 시간 (017). 표에는 직접 쓰지 못하고 DB 함수로만 기록. 시각은 모두 DB 서버 시계
+// ─────────────────────────────────────────────
+
+/** 불러온 공부 시간 + 서버 시계 */
+export type StudyData = {
+  sessions: StudySession[]
+  /** 지금 서버 시각(ms). 받은 뒤 흐른 시간만 더하므로 휴대폰 시계를 바꿔도 그대로 */
+  now: () => number
+}
+
+/** 기간 안의 공부 시간 + 지금 진행 중인 것(날짜가 지났어도) */
+export async function fetchStudy(from: DateString, to: DateString): Promise<StudyData> {
+  const [list, clock] = await Promise.all([
+    supabase
+      .from('study_sessions')
+      .select(
+        'id, task_id, book_id, study_date, units, extra, started_at, ended_at, confirmed_at, edited, book:books(title, subject, unit, has_ot)',
+      )
+      .or(`and(study_date.gte.${from},study_date.lte.${to}),ended_at.is.null`)
+      .order('started_at'),
+    supabase.rpc('study_clock').then((r) => ({ ...r, receivedAt: performance.now() })),
+  ])
+  const error = list.error ?? clock.error
+  if (error) throw new Error(`공부 시간을 불러오지 못했습니다: ${error.message}`)
+  const base = Date.parse(clock.data as string) - clock.receivedAt
+  return { sessions: list.data as unknown as StudySession[], now: () => base + performance.now() }
+}
+
+async function studyRpc(name: string, args: Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.rpc(name, args)
+  if (error) throw new Error(`공부 시간을 저장하지 못했습니다: ${error.message}`)
+}
+
+/** 시작·계속. 하던 다른 할 일은 자동으로 멈춤 */
+export const startStudy = (taskId: number) => studyRpc('study_start', { p_task_id: taskId })
+export const pauseStudy = (sessionId: number) => studyRpc('study_pause', { p_session_id: sessionId })
+/** 진행 중이면 끝내고 체크 + 진도 반영 (시작한 적 없으면 시간 없이 완료) */
+export const finishStudy = (taskId: number) => studyRpc('study_finish', { p_task_id: taskId })
+/** '응, 공부 중' */
+export const confirmStudy = (sessionId: number) => studyRpc('study_still', { p_session_id: sessionId })
+export const fixStudyEnd = (sessionId: number, endedAt: string) =>
+  studyRpc('study_fix_end', { p_session_id: sessionId, p_ended_at: endedAt })

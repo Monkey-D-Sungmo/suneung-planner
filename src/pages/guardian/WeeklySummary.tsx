@@ -33,6 +33,7 @@ import type {
 } from '../../types'
 import ReadingCard from './ReadingCard'
 import ReviewStatusCard from './ReviewStatusCard'
+import StudyTimeCard from './StudyTimeCard'
 import { reviewRanges } from '../../lib/review'
 
 type Base = {
@@ -150,6 +151,9 @@ export default function WeeklySummary() {
               isThisWeek={isThisWeek}
               hasStudied={reviewRanges(weekTasks, weekStart).length > 0}
             />
+          </div>
+          <div className="mt-3">
+            <StudyTimeCard weekStart={weekStart} isThisWeek={isThisWeek} tasks={weekTasks} />
           </div>
           <WeekContent base={base} summary={summarizeWeek(weekTasks, weekStart)} weekStart={weekStart} />
         </>
