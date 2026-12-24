@@ -18,8 +18,9 @@ import type {
   StudySession,
   Subject,
   TargetGrade,
+  WeeklyReflection,
 } from '../types'
-import { appToday, diffDays } from './date'
+import { addDays, appToday, diffDays } from './date'
 import { supabase } from './supabase'
 
 export { todayString } from './date'
@@ -369,6 +370,33 @@ export async function setWeeklyReviewDone(weekStart: DateString, done: boolean, 
         .upsert({ week_start: weekStart, done_on: today }, { onConflict: 'student_id,week_start', ignoreDuplicates: true })
     : await supabase.from('weekly_reviews').delete().eq('week_start', weekStart)
   if (error) throw new Error(`복습 체크를 저장하지 못했습니다: ${error.message}`)
+}
+
+/** 그 주의 돌아보기 + 그 전주에 고른 다짐. weekStart = 그 주 월요일 */
+export async function fetchReflection(
+  weekStart: DateString,
+): Promise<{ saved: WeeklyReflection | null; lastPledge: string | null }> {
+  const lastWeek = addDays(weekStart, -7)
+  const { data, error } = await supabase
+    .from('weekly_reflections')
+    .select('week_start, subjects, lecture_first, focus, amount, pledge, pledge_kept, note')
+    .in('week_start', [lastWeek, weekStart])
+  if (error) throw new Error(`돌아보기를 불러오지 못했습니다: ${error.message}`)
+  const rows = data as (WeeklyReflection & { week_start: DateString })[]
+  const row = rows.find((r) => r.week_start === weekStart)
+  let saved: WeeklyReflection | null = null
+  if (row) {
+    const { week_start: _, ...rest } = row
+    saved = rest
+  }
+  return { saved, lastPledge: rows.find((r) => r.week_start === lastWeek)?.pledge ?? null }
+}
+
+export async function saveReflection(weekStart: DateString, values: WeeklyReflection): Promise<void> {
+  const { error } = await supabase
+    .from('weekly_reflections')
+    .upsert({ ...values, week_start: weekStart }, { onConflict: 'student_id,week_start' })
+  if (error) throw new Error(`돌아보기를 저장하지 못했습니다: ${error.message}`)
 }
 
 // ─────────────────────────────────────────────

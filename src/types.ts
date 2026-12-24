@@ -115,6 +115,20 @@ export type StudySession = {
   book: Pick<Book, 'title' | 'subject' | 'unit' | 'has_ot'>
 }
 
+/** weekly_reflections: 일요일 '돌아보기'. 고른 답은 코드로 저장 (글자는 src/lib/reflection.ts) */
+export type WeeklyReflection = {
+  subjects: Partial<Record<Subject, { mood: string; reasons: string[] }>>
+  /** 국어 인강, 문제 먼저 풀고 들었는지 */
+  lecture_first: string | null
+  focus: string[]
+  amount: string | null
+  /** 다음 주 다짐 */
+  pledge: string | null
+  /** 지난주 다짐을 지켰는지 */
+  pledge_kept: string | null
+  note: string | null
+}
+
 /** mock_exams: 모의고사 회차 */
 export type MockExam = {
   id: number

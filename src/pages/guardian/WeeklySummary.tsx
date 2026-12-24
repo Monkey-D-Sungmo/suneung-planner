@@ -32,6 +32,7 @@ import type {
   Phase,
 } from '../../types'
 import ReadingCard from './ReadingCard'
+import ReflectionCard from './ReflectionCard'
 import ReviewStatusCard from './ReviewStatusCard'
 import StudyTimeCard from './StudyTimeCard'
 import { reviewRanges } from '../../lib/review'
@@ -151,6 +152,9 @@ export default function WeeklySummary() {
               isThisWeek={isThisWeek}
               hasStudied={reviewRanges(weekTasks, weekStart).length > 0}
             />
+          </div>
+          <div className="mt-3">
+            <ReflectionCard weekStart={weekStart} />
           </div>
           <div className="mt-3">
             <StudyTimeCard weekStart={weekStart} isThisWeek={isThisWeek} tasks={weekTasks} />

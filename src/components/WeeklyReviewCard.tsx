@@ -1,65 +1,136 @@
+import { useState } from 'react'
+import { EMPTY_REFLECTION } from '../lib/reflection'
 import type { ReviewSubject } from '../lib/review'
+import { btnPrimary } from '../lib/ui'
+import type { WeeklyReflection } from '../types'
+import ErrorBox from './ErrorBox'
 import { CheckIcon } from './icons'
+import ReflectionForm, { LastPledgeQuestion } from './ReflectionForm'
 import SubjectTag from './SubjectTag'
 
-/** 일요일 '이번 주 복습' 카드 (진도·이월·완료율과 무관). 체크하면 한 줄로 접힘, 다시 누르면 풀림 */
+/**
+ * 일요일 '이번 주 복습' 카드 (진도·이월·완료율과 무관): 복습할 범위 + 돌아보기 + 저장 버튼 하나.
+ * 저장하면 복습 체크도 되고 한 줄로 접힘. 한 줄을 누르면 다시 펼쳐서 고치거나 체크를 풀 수 있음
+ */
 export default function WeeklyReviewCard({
   subjects,
   done,
-  onToggle,
+  reflection,
+  askLecture,
+  onSave,
+  onUndo,
 }: {
   subjects: ReviewSubject[]
   done: boolean
-  onToggle: () => void
+  /** 돌아보기. null = 못 불러옴 → 돌아보기 없이 복습 체크만 */
+  reflection: { saved: WeeklyReflection | null; lastPledge: string | null } | null
+  askLecture: boolean
+  /** 실패하면 오류를 던짐 */
+  onSave: (draft: WeeklyReflection | null) => Promise<void>
+  onUndo: () => Promise<void>
 }) {
-  if (done)
+  const [draft, setDraft] = useState(reflection?.saved ?? EMPTY_REFLECTION)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function run(save: () => Promise<void>) {
+    setBusy(true)
+    try {
+      await save()
+      setError(null)
+      setOpen(false)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setBusy(false)
+  }
+
+  if (done && !open)
     return (
       <button
         type="button"
-        onClick={onToggle}
-        aria-pressed
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
         className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-ok bg-card px-4 py-2 text-left"
       >
         <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ok text-white">
           <CheckIcon className="size-4" />
         </span>
-        <span className="text-body font-medium text-ink-2">이번 주 복습 했어요</span>
+        <span className="flex-1 text-body font-medium text-ink-2">이번 주 복습 했어요</span>
+        <span className="text-caption text-ink-2 underline underline-offset-2">
+          {!reflection ? '열기' : reflection.saved ? '돌아보기 고치기' : '돌아보기 쓰기'}
+        </span>
       </button>
     )
 
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={false}
-      className="block w-full rounded-xl border border-main bg-main-soft px-4 py-3.5 text-left transition-transform duration-200 active:scale-[0.985]"
-    >
-      <span className="flex items-center gap-3">
-        <span className="min-w-0 flex-1">
-          <span className="block text-title text-main">이번 주 복습</span>
-          <span className="mt-1 block text-caption leading-snug text-ink-2">
-            새 공부 전에 30~40분만! 틀린 문제랑 헷갈린 단어만 다시 보기
-          </span>
-        </span>
-        <span aria-hidden className="size-9 shrink-0 rounded-full border-2 border-main bg-card" />
-      </span>
-      <span className="mt-3 flex flex-col gap-2.5 border-t border-outline pt-3">
+    <section className="rounded-xl border border-main bg-main-soft px-4 py-3.5">
+      {reflection && (
+        <LastPledgeQuestion
+          pledge={reflection.lastPledge}
+          value={draft.pledge_kept}
+          onPick={(pledge_kept) => setDraft({ ...draft, pledge_kept })}
+        />
+      )}
+      <h2 className="text-title text-main">이번 주 복습</h2>
+      <p className="mt-1 text-caption leading-snug text-ink-2">
+        새 공부 전에 30~40분만! 틀린 문제랑 헷갈린 단어만 다시 보기
+      </p>
+      <ul className="mt-3 flex flex-col gap-2.5 border-t border-outline pt-3">
         {subjects.map(({ subject, books }) => (
-          <span key={subject} className="flex items-start gap-3">
+          <li key={subject} className="flex items-start gap-3">
             <span className="w-[72px] shrink-0 pt-0.5">
               <SubjectTag subject={subject} plain />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               {books.map((b) => (
-                <span key={b.id} className="block">
-                  <span className="block text-body leading-snug font-semibold text-ink tabular-nums">{b.range}</span>
-                  <span className="block truncate text-caption text-ink-2">{b.title}</span>
-                </span>
+                <div key={b.id}>
+                  <p className="text-body leading-snug font-semibold text-ink tabular-nums">{b.range}</p>
+                  <p className="truncate text-caption text-ink-2">{b.title}</p>
+                </div>
               ))}
-            </span>
-          </span>
+            </div>
+          </li>
         ))}
-      </span>
-    </button>
+      </ul>
+
+      {reflection && (
+        <div className="mt-4 border-t border-outline pt-4">
+          <h3 className="text-body font-semibold text-ink">돌아보기</h3>
+          <p className="mt-0.5 mb-4 text-caption text-ink-2">1분이면 끝! 안 골라도 돼요. · 선생님도 볼 수 있어요</p>
+          <ReflectionForm
+            value={draft}
+            onChange={setDraft}
+            subjects={subjects.map((s) => s.subject)}
+            askLecture={askLecture}
+          />
+        </div>
+      )}
+
+      {error && (
+        <div className="mt-4">
+          <ErrorBox message={error} />
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => run(() => onSave(reflection && draft))}
+        className={`${btnPrimary} mt-4 w-full`}
+      >
+        {done ? '저장' : '복습 했어요'}
+      </button>
+      {done && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => run(onUndo)}
+          className="mt-1 min-h-11 w-full text-caption font-medium text-ink-2 underline underline-offset-2 disabled:opacity-40"
+        >
+          복습 체크 풀기
+        </button>
+      )}
+    </section>
   )
 }

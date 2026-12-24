@@ -51,7 +51,7 @@
 | 주간 요약 (보호자) | 완료율, 공부한 날 수, 이번 주 잘한 점, 최근 모의고사 | <!-- ![주간 요약](docs/screenshots/weekly.png) --> (캡처 자리) |
 | 설정 | 단계 기간(수능일), 목표 등급, 교재 추가·수정·삭제 | <!-- ![설정](docs/screenshots/settings.png) --> (캡처 자리) |
 | 공부 시간 | 할 일마다 시작·잠깐 멈춤·완료. DB 서버 시각으로 저장해 앱을 꺼도 이어짐. 2시간 넘게 켜 두면 확인 | 학생, 보호자(합계·과목별·시각 읽기) |
-| 이번 주 복습 | 일요일마다 월~토에 공부한 범위를 과목별로 모아 보여 주고 한 번에 체크 | 학생, 보호자(했음/아직) |
+| 이번 주 복습 | 일요일마다 월~토에 공부한 범위를 과목별로 모아 보여 주고 한 번에 체크. 누르기만 하는 1분 '돌아보기'(과목별 기분·이유, 집중, 양, 다음 주 다짐) | 학생, 보호자(읽기) |
 | 독서 | 하루 분량 없이 마감날만 정해 읽은 쪽·한 문장 소감을 기록, 다 읽은 책 목록 | 학생, 보호자(읽기) |
 
 > 캡처 넣는 법: 휴대폰(또는 PC 브라우저의 휴대폰 보기)으로 화면을 찍어 `docs/screenshots/` 폴더에 위 이름으로 저장하고, 표 안의 `<!-- -->` 를 지우면 그림이 보입니다.
@@ -93,6 +93,7 @@ erDiagram
     books ||--o{ daily_tasks : "교재의 하루 할 일"
     books ||--o{ study_sessions : "교재의 공부 시간"
     daily_tasks |o--o{ study_sessions : "할 일의 공부 구간"
+    users ||--o{ weekly_reflections : "일요일 돌아보기"
     users ||--o{ mock_exams : "학생의 모의고사"
     mock_exams ||--o{ exam_scores : "과목별 점수"
 
@@ -139,6 +140,15 @@ erDiagram
         timestamptz ended_at "진행 중이면 비움"
         bool edited "끝난 시간 고침"
     }
+    weekly_reflections {
+        date week_start PK "그 주 월요일"
+        jsonb subjects "과목별 기분·이유"
+        text_array focus
+        text amount
+        text pledge "다음 주 다짐"
+        text pledge_kept "지난주 다짐"
+        text note
+    }
     mock_exams {
         bigint id PK
         text name
@@ -183,7 +193,7 @@ cp .env.example .env        # .env 만들고 Supabase URL·anon key 넣기
 npm run dev                 # 개발 서버 실행 → http://localhost:5173
 ```
 
-Supabase SQL Editor에서 실행 순서: `001_users` → `002_study_tables` → `seed_users` → `seed_study` → `003` 부터 `017` 까지 번호 순서대로
+Supabase SQL Editor에서 실행 순서: `001_users` → `002_study_tables` → `seed_users` → `seed_study` → `003` 부터 `018` 까지 번호 순서대로
 
 ## 어려웠던 점과 해결 방법
 
