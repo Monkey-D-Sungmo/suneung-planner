@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import ErrorBox from '../../components/ErrorBox'
-import { CheckIcon } from '../../components/icons'
+import type { ManualTime } from '../../components/FinishForm'
+import Notice from '../../components/Notice'
 import ProgressRing from '../../components/ProgressRing'
 import ReadingLine from '../../components/ReadingLine'
+import StudyGuide from '../../components/StudyGuide'
 import StudyPrompt from '../../components/StudyPrompt'
 import TaskRow from '../../components/TaskRow'
 import TestDateBanner from '../../components/TestDateBanner'
@@ -12,30 +14,32 @@ import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
   CARRY_WARNING_DAYS,
   carriedDays,
+  completeManually,
+  completeStudy,
   confirmStudy,
   countStartedBooks,
   examDay,
   fetchDailyTasks,
   fetchPhases,
   fetchReflection,
-  fetchStudy,
+  fetchStudyToday,
   fetchWeeklyReviewDone,
-  finishStudy,
   fixStudyEnd,
   generateDailyTasks,
+  leaveStudy,
   pauseStudy,
   saveReflection,
-  setTaskDone,
   setWeeklyReviewDone,
   startStudy,
-  type StudyData,
+  type StudyToday,
+  undoTask,
 } from '../../lib/data'
 import { isEmptyReflection } from '../../lib/reflection'
 import { heardKoreanLecture, isSunday, reviewRanges, type ReviewSubject } from '../../lib/review'
-import { formatMinutes, needsAnswer, onDate, totalMinutes } from '../../lib/study'
+import { countedMinutes, formatMinutes, needsAnswer, onDate, taskSessions, totalMinutes } from '../../lib/study'
 import { useAppToday } from '../../lib/useAppToday'
-import type { DailyTaskWithBook, DateString, WeeklyReflection } from '../../types'
-import { btnPrimary } from '../../lib/ui'
+import type { DailyTask, DailyTaskWithBook, DateString, WeeklyReflection } from '../../types'
+import { btnPrimary, leaveButtonId, taskElementId } from '../../lib/ui'
 
 type Loaded = {
   today: DateString
@@ -54,13 +58,14 @@ type Loaded = {
     /** 돌아보기. 못 불러왔으면 null (복습 체크만 할 수 있음) */
     reflection: { saved: WeeklyReflection | null; lastPledge: string | null } | null
   } | null
-  /** 오늘 공부 시간 + 진행 중인 것. 못 불러왔으면 null (체크는 '시간 없이 완료'로 할 수 있음) */
-  study: StudyData | null
+  /** 오늘 공부 시간 + 지금 하는 할 일. 못 불러왔으면 null (할 일은 보이지만 시작·완료는 못 함) */
+  study: StudyToday | null
 }
 
 /** 공부 시간을 못 불러와도 오늘 할 일은 그대로 보이게 */
-const loadStudy = (today: DateString) =>
-  fetchStudy(today, today).catch((e: Error) => {
+const loadStudy = (today: DateString, todayTasks: DailyTask[]) =>
+  // 이월된 할 일은 처음 계획한 날부터의 공부 시간도 합침
+  fetchStudyToday(today, todayTasks.reduce((min, t) => (t.planned_date < min ? t.planned_date : min), today)).catch((e: Error) => {
     console.error(e.message)
     return null
   })
@@ -79,12 +84,13 @@ async function load(): Promise<Loaded> {
   const today = appToday()
   await generateDailyTasks(today)
   const week = weekRange(today)
-  const [phases, weekTasks, startedCount, study] = await Promise.all([
+  const [phases, weekTasks, startedCount] = await Promise.all([
     fetchPhases(),
     fetchDailyTasks(week.start, week.end),
     countStartedBooks(),
-    loadStudy(today),
   ])
+  const todayTasks = sortTasks(weekTasks.filter((t) => t.task_date === today))
+  const study = await loadStudy(today, todayTasks)
   const subjects = isSunday(today) ? reviewRanges(weekTasks, week.start) : []
   // 복습 기록을 못 불러와도 오늘 할 일은 그대로 보이게 (체크할 때 오류가 나면 그때 알려 줌)
   const skip = <T,>(fallback: T) => (e: Error) => {
@@ -102,7 +108,7 @@ async function load(): Promise<Loaded> {
   return {
     today,
     dday: exam ? diffDays(today, exam) : null,
-    todayTasks: sortTasks(weekTasks.filter((t) => t.task_date === today)),
+    todayTasks,
     otherWeekTasks: weekTasks.filter((t) => t.task_date !== today),
     startedCount,
     review:
@@ -136,8 +142,12 @@ export default function Today() {
   }, [loadedDay, clock.today, reload])
 
   // 다른 앱에서 돌아오면 공부 시간과 서버 시각을 다시 받음 (휴대폰이 잠든 동안 멈춘 시계를 맞춤)
+  const todayTasksRef = useRef<DailyTask[]>([])
+  useEffect(() => {
+    todayTasksRef.current = data?.todayTasks ?? []
+  }, [data?.todayTasks])
   const refreshStudy = useCallback(async (today: DateString) => {
-    const study = await loadStudy(today)
+    const study = await loadStudy(today, todayTasksRef.current)
     if (study) setData((d) => (d?.today === today ? { ...d, study } : d))
   }, [])
   useEffect(() => {
@@ -149,30 +159,45 @@ export default function Today() {
 
   // 저장하는 동안 버튼을 잠가서 두 번 눌리지 않게
   const [busy, setBusy] = useState(false)
+  /** 화면 가운데 띄우는 한마디 */
+  const [notice, setNotice] = useState<string | null>(null)
+  /** 잠긴 버튼을 눌러서 데려온 할 일 (잠깐 강조) */
+  const [highlightId, setHighlightId] = useState<number | null>(null)
+  useEffect(() => {
+    if (highlightId === null) return
+    const timer = setTimeout(() => setHighlightId(null), 2000)
+    return () => clearTimeout(timer)
+  }, [highlightId])
   const promptRef = useRef<HTMLDivElement>(null)
 
-  /** 저장 → 공부 시간 다시 불러오기. 체크가 바뀌는 일은 화면부터 바꾸고, 실패하면 되돌림 */
-  async function act(save: () => Promise<void>, check?: { taskId: number; done: boolean }) {
-    if (!data || busy) return
-    const flip = (done: boolean) =>
-      check &&
-      setData((d) =>
-        d && {
-          ...d,
-          todayTasks: d.todayTasks.map((t) => (t.id === check.taskId ? { ...t, done } : t)),
-        },
-      )
+  /** 저장 → 공부 시간 다시 불러오기. 실패하면 안내 글을 돌려줌 */
+  async function save(run: () => Promise<void>, check?: { taskId: number; done: boolean }): Promise<string | null> {
+    if (!data || busy) return '저장하는 중이에요. 잠시 뒤에 다시 눌러 주세요'
     setBusy(true)
-    flip(check?.done ?? false)
+    let failed: string | null = null
     try {
-      await save()
+      await run()
       setError(null)
+      if (check)
+        setData(
+          (d) =>
+            d && {
+              ...d,
+              todayTasks: d.todayTasks.map((t) => (t.id === check.taskId ? { ...t, done: check.done } : t)),
+            },
+        )
     } catch (e) {
-      flip(!check?.done)
-      setError((e as Error).message)
+      failed = (e as Error).message
     }
     await refreshStudy(data.today)
     setBusy(false)
+    return failed
+  }
+
+  /** 버튼 하나로 끝나는 일: 실패하면 화면 위 오류 상자에 */
+  async function act(run: () => Promise<void>, check?: { taskId: number; done: boolean }) {
+    const failed = await save(run, check)
+    if (failed) setError(failed)
   }
 
   /** 돌아보기 저장 + 복습 체크. 아무것도 안 골랐으면 체크만. 실패하면 카드가 오류를 보여 줌 */
@@ -210,34 +235,72 @@ export default function Today() {
   const now = study?.now() ?? 0
   const running = study?.sessions.find((s) => s.ended_at === null)
   const mustAnswer = running !== undefined && needsAnswer(running, now)
-  // 켜 둔 채 아침 6시가 지나 이월됐거나 책 시작을 취소해서, 오늘 목록에 맞는 할 일이 없는 경우
+  // 켜 둔 채 아침 6시가 지나 이월됐거나 책 시작을 취소하면 맞는 할 일이 없음 → 잠그지 않음
   const runningTask = running && todayTasks.find((t) => t.id === running.task_id && !t.done)
+  // 지금 하는 할 일 (멈춤 포함). 있으면 나머지는 잠김
+  const current = runningTask ?? todayTasks.find((t) => t.id === study?.lockedTaskId && !t.done)
   const studiedToday = study ? totalMinutes(onDate(study.sessions, today), now) : null
 
-  /** 2시간 넘게 켜 둔 게 있으면 먼저 답하게 위로 데려감 */
+  /** 지금 하는 할 일을 2시간 넘게 켜 뒀으면 먼저 답하게 위로 데려감 */
   function askFirst() {
-    if (mustAnswer) promptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    return mustAnswer
+    const ask = mustAnswer && runningTask !== undefined
+    if (ask) promptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    return ask
   }
 
-  const row = (task: DailyTaskWithBook) => (
-    <TaskRow
-      key={task.id}
-      task={task}
-      today={today}
-      showMemo={memoTaskIds.has(task.id)}
-      sessions={study && study.sessions.filter((s) => s.task_id === task.id)}
-      now={now}
-      busy={busy}
-      onStart={() => askFirst() || act(() => startStudy(task.id))}
-      onPause={() => running && (askFirst() || act(() => pauseStudy(running.id)))}
-      onFinish={() =>
-        (task.id === running?.task_id && askFirst()) ||
-        act(() => (study ? finishStudy(task.id) : setTaskDone(task.id, true)), { taskId: task.id, done: true })
-      }
-      onUndo={() => act(() => setTaskDone(task.id, false), { taskId: task.id, done: false })}
-    />
-  )
+  /** 잠긴 버튼: 지금 하는 할 일로 데려가 '나중에 이어서'를 누를 수 있게 */
+  function goToCurrent() {
+    if (!current) return
+    document.getElementById(taskElementId(current.id))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    document.getElementById(leaveButtonId(current.id))?.focus({ preventScroll: true })
+    setHighlightId(current.id)
+  }
+
+  const row = (task: DailyTaskWithBook) => {
+    const sessions = study && taskSessions(study.sessions, task)
+    // 누르는 순간의 서버 시각으로 다시 계산 (화면은 30초마다 다시 그려짐)
+    const enough = (extraMinutes = 0) =>
+      study !== null && countedMinutes(taskSessions(study.sessions, task), study.now()) + extraMinutes >= study.minMinutes
+    const tooShort = `${study?.minMinutes}분도 안 걸린다는 게 말이냐!!`
+    const check = { taskId: task.id, done: true }
+    return (
+      <TaskRow
+        key={task.id}
+        task={task}
+        today={today}
+        showMemo={memoTaskIds.has(task.id)}
+        sessions={sessions}
+        now={now}
+        busy={busy}
+        current={task === current}
+        lockedBy={current && task !== current ? current.book.subject : null}
+        highlight={task.id === highlightId}
+        canFinish={enough()}
+        note={study?.notes.get(task.id) ?? ''}
+        onStart={() => act(() => startStudy(task.id))}
+        onPause={() => running && (askFirst() || act(() => pauseStudy(running.id)))}
+        onLeave={() => askFirst() || act(() => leaveStudy(task.id))}
+        onLocked={goToCurrent}
+        onUndo={() => act(() => undoTask(task.id), { taskId: task.id, done: false })}
+        allowForm={(kind) => {
+          if (task === current && askFirst()) return false
+          if (kind === 'manual' && study?.manualUsed) setNotice('오늘은 이미 썼어요. 시작부터 눌러 주세요')
+          else if (kind === 'note' && !enough()) setNotice(tooShort)
+          else return true
+          return false
+        }}
+        onSubmit={async (note: string, time: ManualTime | null) => {
+          if (!time) return save(() => completeStudy(task.id, note), check)
+          if (study && time.end > study.now()) return '아직 오지 않은 시각은 적을 수 없어요'
+          if (!enough((time.end - time.start) / 60000)) {
+            setNotice(tooShort)
+            return tooShort
+          }
+          return save(() => completeManually(task.id, time.start, time.end, note), check)
+        }}
+      />
+    )
+  }
   const weekTasks = [...otherWeekTasks, ...todayTasks]
   const weekDone = weekTasks.filter((t) => t.done).length
   const weekRate = weekTasks.length ? Math.round((weekDone / weekTasks.length) * 100) : 0
@@ -298,7 +361,7 @@ export default function Today() {
       </header>
 
       <div>
-        {/* 응원 문구: 오늘 할 일을 다 끝내면 아래 축하 메시지로 바뀜 */}
+        {/* 응원 문구: 오늘 할 일을 다 끝내면 아래 안내 문구가 축하로 바뀜 */}
         {!allDone && <p className="mb-1 text-body font-semibold text-main">훈아 넌 할 수 있어!!</p>}
         <div className="flex items-baseline justify-between">
           <h1 className="text-title">오늘 할 일</h1>
@@ -309,6 +372,9 @@ export default function Today() {
       </div>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
+      {!study && !error && (
+        <ErrorBox message="공부 시간을 불러오지 못해서 지금은 시작·완료를 할 수 없어요." onRetry={reload} />
+      )}
 
       {running && (mustAnswer || !runningTask) && (
         <div ref={promptRef}>
@@ -317,23 +383,12 @@ export default function Today() {
             session={running}
             now={now}
             mustAnswer={mustAnswer}
+            orphan={!runningTask}
             busy={busy}
             onStill={() => act(() => confirmStudy(running.id))}
             onPause={() => act(() => pauseStudy(running.id))}
             onFixEnd={(endedAt) => act(() => fixStudyEnd(running.id, endedAt))}
           />
-        </div>
-      )}
-
-      {allDone && (
-        <div className="animate-rise-in flex items-center gap-3 rounded-xl border border-ok bg-ok-soft p-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ok text-white">
-            <CheckIcon />
-          </span>
-          <div>
-            <p className="text-body font-semibold text-ink">오늘 할 일 끝! 수고했어요</p>
-            <p className="text-caption text-ink-2">내일도 이렇게만 하면 돼요.</p>
-          </div>
         </div>
       )}
 
@@ -367,6 +422,12 @@ export default function Today() {
         </p>
       ) : (
         <div className="flex flex-col gap-5">
+          {(study || allDone) && (
+            <StudyGuide
+              mode={allDone ? 'done' : !current ? 'idle' : runningTask ? 'running' : 'paused'}
+              subject={current?.book.subject}
+            />
+          )}
           {carried.length > 0 && (
             <TaskGroup title="밀린 일" note="먼저 끝내요">
               {carried.map(row)}
@@ -381,6 +442,7 @@ export default function Today() {
       )}
 
       <ReadingLine today={today} />
+      {notice && <Notice message={notice} onClose={() => setNotice(null)} />}
     </section>
   )
 }

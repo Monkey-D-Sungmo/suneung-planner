@@ -1,18 +1,26 @@
+import { useState } from 'react'
 import { carriedDays } from '../lib/data'
 import { taskRange } from '../lib/plan'
-import { formatClock, formatMinutes, formatSpan, needsAnswer, totalMinutes } from '../lib/study'
-import type { DailyTaskWithBook, DateString, StudySession } from '../types'
-import { CheckIcon } from './icons'
+import { countedMinutes, formatClock, formatMinutes, formatSpan, needsAnswer } from '../lib/study'
+import { leaveButtonId, taskElementId } from '../lib/ui'
+import type { DailyTaskWithBook, DateString, StudySession, Subject } from '../types'
+import FinishForm, { type ManualTime } from './FinishForm'
+import { CheckIcon, LockIcon } from './icons'
 import SubjectTag from './SubjectTag'
 
 const btnBase =
-  'inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-body font-semibold transition active:scale-[0.98] disabled:opacity-40'
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-body font-semibold transition active:scale-[0.98] disabled:opacity-40'
 const btnMain = `${btnBase} flex-1 bg-main-btn text-white`
 const btnLine = `${btnBase} flex-1 border border-line-strong bg-card text-ink active:bg-fill`
 const btnText =
   'inline-flex min-h-11 shrink-0 items-center px-2 text-caption font-medium text-ink-2 underline underline-offset-2 disabled:opacity-40'
+/** 누를 수는 있지만(안내가 나옴) 아직 안 되는 버튼 */
+const dim = 'opacity-40'
 
-/** 오늘 할 일 한 줄: 시작 → 잠깐 멈춤·완료 → 완료 취소 */
+/**
+ * 오늘 할 일 한 줄: 시작 → 잠깐 멈춤·완료·나중에 이어서 → 완료 취소.
+ * 다른 할 일을 하는 중(lockedBy)이면 버튼이 잠기고, 누르면 그 할 일로 데려감
+ */
 export default function TaskRow({
   task,
   today,
@@ -20,41 +28,74 @@ export default function TaskRow({
   sessions,
   now,
   busy,
+  current,
+  lockedBy,
+  highlight,
+  canFinish,
+  note,
   onStart,
   onPause,
-  onFinish,
+  onLeave,
+  onLocked,
   onUndo,
+  allowForm,
+  onSubmit,
 }: {
   task: DailyTaskWithBook
   today: DateString
   showMemo: boolean
-  /** 이 할 일의 공부 구간. null = 공부 시간을 못 불러옴 */
+  /** 이 할 일의 공부 구간(이월되기 전 것 포함). null = 공부 시간을 못 불러옴 */
   sessions: StudySession[] | null
   /** 서버 시각(ms) */
   now: number
   busy: boolean
+  /** 지금 하는 할 일인지 (멈춤 포함) */
+  current: boolean
+  /** 지금 하는 다른 할 일의 과목 */
+  lockedBy: Subject | null
+  /** 잠긴 버튼을 눌러 여기로 왔을 때 잠깐 강조 */
+  highlight: boolean
+  /** 완료 버튼이 켜졌는지. 화면에는 흐리게만 보이고 이유는 미리 알려 주지 않음 */
+  canFinish: boolean
+  /** 완료할 때 적은 한 줄 */
+  note: string
   onStart: () => void
   onPause: () => void
-  onFinish: () => void
+  onLeave: () => void
+  onLocked: () => void
   onUndo: () => void
+  /** 적는 칸을 열어도 되는지. 안 되면 부모가 안내를 띄우고 false */
+  allowForm: (kind: 'note' | 'manual') => boolean
+  /** 실패하면 안내 글, 잘 되면 null */
+  onSubmit: (note: string, time: ManualTime | null) => Promise<string | null>
 }) {
+  const [form, setForm] = useState<'note' | 'manual' | null>(null)
   const days = carriedDays(task, today)
   const memo = showMemo ? task.book.memo?.trim() : ''
-  const running = task.done ? undefined : sessions?.find((s) => s.ended_at === null)
-  const hasTime = sessions !== null && sessions.length > 0
-  const minutes = sessions ? totalMinutes(sessions, now) : 0
+  // 오늘 이 줄에서 한 것만. 이월되기 전 날의 것은 합계에만 더함
+  const own = sessions?.filter((s) => s.task_id === task.id) ?? []
+  const running = task.done ? undefined : own.find((s) => s.ended_at === null)
+  const minutes = sessions ? countedMinutes(sessions, now) : 0
+  const earlier = minutes - countedMinutes(own, now)
+  const hasTime = own.length > 0 || minutes > 0
+  const marks = `${own.some((s) => s.manual) ? ' · 직접 입력' : ''}${own.some((s) => s.edited) ? ' · 수정함' : ''}`
+  const open = (kind: 'note' | 'manual') => allowForm(kind) && setForm(kind)
+  /** 잠겨 있으면 원래 하던 일 대신 지금 하는 할 일로 데려감 */
+  const orLocked = (action: () => void) => (lockedBy ? onLocked : action)
+  const lockProps = lockedBy ? { 'aria-disabled': true, title: `${lockedBy} 공부 중` } : {}
 
   return (
     <li
-      className={`rounded-xl border bg-card px-4 py-3 transition-colors duration-200 ${
+      id={taskElementId(task.id)}
+      className={`rounded-xl border bg-card px-4 py-3 transition duration-200 ${
         task.done
           ? 'border-ok'
-          : running
+          : current
             ? 'border-2 border-main'
             : task.carried_over
               ? 'border-2 border-warn'
               : 'border-outline'
-      }`}
+      } ${highlight ? 'ring-4 ring-main/30' : ''}`}
     >
       <div className="flex items-center gap-3">
         <div className={`min-w-0 flex-1 transition-opacity duration-200 ${task.done ? 'opacity-45' : ''}`}>
@@ -84,42 +125,114 @@ export default function TaskRow({
       )}
 
       {task.done ? (
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <p className="text-caption text-ink-2 tabular-nums">
-            {hasTime ? `${formatSpan(sessions)} · ${formatMinutes(minutes)}` : sessions && '시간 기록 없음'}
-            {sessions?.some((s) => s.edited) && ' · 수정함'}
-          </p>
-          <button type="button" onClick={onUndo} disabled={busy} className={btnText}>
-            완료 취소
-          </button>
-        </div>
+        <>
+          {note && <p className="mt-2 text-caption leading-snug text-ink">✍️ {note}</p>}
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <p className="text-caption text-ink-2 tabular-nums">
+              {own.length > 0
+                ? `${formatSpan(own)} · ${formatMinutes(minutes - earlier)}`
+                : sessions && earlier === 0 && '시간 기록 없음'}
+              {earlier > 0 && `${own.length > 0 ? ' + ' : ''}전날까지 ${formatMinutes(earlier)}`}
+              {marks}
+            </p>
+            <button type="button" onClick={onUndo} disabled={busy} className={btnText}>
+              완료 취소
+            </button>
+          </div>
+        </>
       ) : (
         <>
           {hasTime && (
             <p className="mt-2 text-caption font-medium text-ink-2 tabular-nums">
-              {running
-                ? `${formatClock(running.started_at, true)} 시작 · ${
-                    needsAnswer(running, now) ? '2시간 넘게 켜져 있음' : formatMinutes(minutes)
-                  }`
-                : `멈춤 · 지금까지 ${formatMinutes(minutes)}`}
-              {sessions.some((s) => s.edited) && ' · 수정함'}
+              {running && `${formatClock(running.started_at, true)} 시작 · `}
+              {!running && current && '멈춤 · '}
+              {running && needsAnswer(running, now)
+                ? '2시간 넘게 켜져 있음'
+                : `지금까지 공부한 시간 ${formatMinutes(minutes)}`}
+              {marks}
             </p>
           )}
-          <div className="mt-2 flex items-center gap-2">
-            {sessions &&
-              (running ? (
-                <button type="button" onClick={onPause} disabled={busy} className={btnLine}>
-                  잠깐 멈춤
-                </button>
-              ) : (
-                <button type="button" onClick={onStart} disabled={busy} className={hasTime ? btnLine : btnMain}>
-                  {hasTime ? '계속' : '시작'}
-                </button>
-              ))}
-            <button type="button" onClick={onFinish} disabled={busy} className={hasTime ? btnMain : btnText}>
-              {hasTime ? '완료' : '시간 없이 완료'}
-            </button>
-          </div>
+          {lockedBy && (
+            <p className="mt-2 flex items-center gap-1.5 text-caption font-semibold text-main">
+              <LockIcon />
+              {lockedBy} 공부 중
+            </p>
+          )}
+
+          {form && !lockedBy ? (
+            <FinishForm
+              key={form}
+              subject={task.book.subject}
+              day={today}
+              manual={form === 'manual'}
+              initialNote={note}
+              busy={busy}
+              onCancel={() => setForm(null)}
+              onSubmit={async (text, time) => {
+                const failed = await onSubmit(text, time)
+                if (failed === null) setForm(null)
+                return failed
+              }}
+            />
+          ) : (
+            sessions && (
+              <>
+                <div className="mt-2 flex items-center gap-2">
+                  {running ? (
+                    <button type="button" onClick={onPause} disabled={busy} className={btnLine}>
+                      잠깐 멈춤
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={orLocked(onStart)}
+                      disabled={busy}
+                      {...lockProps}
+                      className={`${hasTime ? btnLine : btnMain} ${lockedBy ? dim : ''}`}
+                    >
+                      {lockedBy && <LockIcon />}
+                      {own.length > 0 ? '이어서' : '시작'}
+                    </button>
+                  )}
+                  {hasTime && (
+                    <button
+                      type="button"
+                      onClick={orLocked(() => open('note'))}
+                      disabled={busy}
+                      aria-disabled={lockedBy !== null || !canFinish}
+                      className={`${btnMain} ${lockedBy || !canFinish ? dim : ''}`}
+                    >
+                      완료
+                    </button>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
+                  {current && (
+                    <button
+                      id={leaveButtonId(task.id)}
+                      type="button"
+                      onClick={onLeave}
+                      disabled={busy}
+                      className={`${btnText} -ml-2`}
+                    >
+                      나중에 이어서
+                    </button>
+                  )}
+                  {!running && (
+                    <button
+                      type="button"
+                      onClick={orLocked(() => open('manual'))}
+                      disabled={busy}
+                      {...lockProps}
+                      className={`${btnText} ${current ? '-mr-2' : '-ml-2'} ${lockedBy ? dim : ''}`}
+                    >
+                      시작을 깜빡했어요
+                    </button>
+                  )}
+                </div>
+              </>
+            )
+          )}
         </>
       )}
     </li>

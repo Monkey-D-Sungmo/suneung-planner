@@ -21,3 +21,7 @@ export const labelClass = 'flex flex-col gap-1.5 text-caption font-medium text-i
 
 /** 비었을 때 안내 */
 export const emptyClass = 'rounded-xl border border-dashed border-outline p-6 text-center text-caption text-ink-2'
+
+/** 할 일 줄과 '나중에 이어서' 버튼의 id: 잠긴 버튼을 누르면 여기로 데려감 */
+export const taskElementId = (taskId: number) => `task-${taskId}`
+export const leaveButtonId = (taskId: number) => `leave-${taskId}`

@@ -8,6 +8,7 @@ import { appToday, formatShortDate } from '../../lib/date'
 import { deleteMockExam, fetchMockExams, fetchTargetGrades, saveMockExam } from '../../lib/data'
 import { EXAM_PRESETS, EXAM_SUBJECTS } from '../../lib/subjects'
 import { btnPrimary, btnSecondary, btnSmall, emptyClass, inputClass, labelClass } from '../../lib/ui'
+import { useHoldReload } from '../../lib/version'
 import type { ExamSubject, MockExamWithScores } from '../../types'
 
 type Loaded = {
@@ -170,6 +171,7 @@ function ExamForm({
   onCancel: () => void
   onSaved: () => void
 }) {
+  useHoldReload(true) // 회차는 버튼으로 골라서, 폼이 열려 있는 동안 자동 새로고침을 미룸
   const initialPreset = exam ? (EXAM_PRESETS.includes(exam.name) ? exam.name : 'custom') : EXAM_PRESETS[0]
   const [preset, setPreset] = useState(initialPreset)
   const [customName, setCustomName] = useState(initialPreset === 'custom' ? (exam?.name ?? '') : '')

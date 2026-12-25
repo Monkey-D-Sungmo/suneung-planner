@@ -1,10 +1,11 @@
 // 공부 시간 계산 (화면과 분리해 둔 순수 함수). now 는 항상 DB 서버 시각(ms) — 기기 시계를 쓰지 않음
-import type { DateString, StudySession, Subject } from '../types'
+import type { DailyTask, DateString, StudySession, Subject } from '../types'
+import { DAY_START_HOUR } from './date'
 
 const MINUTE = 60 * 1000
 const KST_OFFSET_MS = 9 * 60 * MINUTE
 
-/** 이만큼 안 멈추고 켜져 있으면 '아직 공부 중이야?' (DB 함수 private.study_stop 과 같은 값) */
+/** 이만큼 안 멈추고 켜져 있으면 '아직 공부 중이야?' (DB 함수 private.study_stop, private.study_close_orphan 과 같은 값) */
 const ASK_AFTER_MS = 120 * MINUTE
 
 const toMinute = (ms: number) => Math.floor(ms / MINUTE)
@@ -24,6 +25,56 @@ export function sessionMinutes(s: StudySession, now: number): number {
 
 export const totalMinutes = (sessions: StudySession[], now: number) =>
   sessions.reduce((sum, s) => sum + sessionMinutes(s, now), 0)
+
+/**
+ * 그 할 일의 공부 구간: 직접 한 것 + 이월되기 전 날들에 같은 범위를 공부한 것.
+ * (DB 함수 private.study_counted_minutes 와 같은 규칙)
+ */
+export const taskSessions = (sessions: StudySession[], task: DailyTask) =>
+  sessions.filter(
+    (s) =>
+      s.task_id === task.id ||
+      (s.task_id === null &&
+        s.ended_at !== null &&
+        s.book_id === task.book_id &&
+        s.study_date >= task.planned_date &&
+        s.units.some((u) => task.units.includes(u))),
+  )
+
+/** 완료할 수 있는지 볼 때 쓰는 분. 2시간 넘게 켜 두고 확인 안 된 시간은 '응, 공부 중'을 누른 때까지만 셈 */
+export const countedMinutes = (sessions: StudySession[], now: number) =>
+  sessions.reduce(
+    (sum, s) =>
+      sum +
+      (s.unconfirmed || needsAnswer(s, now)
+        ? toMinute(Date.parse(s.confirmed_at ?? s.started_at)) - toMinute(Date.parse(s.started_at))
+        : sessionMinutes(s, now)),
+    0,
+  )
+
+/** 완료할 때 적는 한 줄: 과목별로 무엇을 적을지 */
+const SCIENCE_NOTE = { ask: '오늘 새로 안 것 하나', example: '예: 판의 경계에서 지진이 잦다' }
+export const NOTE_PROMPT: Record<Subject, { ask: string; example: string }> = {
+  수학: { ask: '오늘 제일 이해 안 된 부분 (없으면 제일 어려웠던 문제 번호)', example: '예: 3강 12번 문제' },
+  영어: { ask: '오늘 제일 안 외워진 단어 3개', example: '예: abandon, vague, retain' },
+  국어: { ask: '오늘 지문이 무슨 내용이었는지', example: '예: 조선 시대 화폐가 퍼진 과정' },
+  통합과학: SCIENCE_NOTE,
+  통합사회: { ...SCIENCE_NOTE, example: '예: 기후에 따라 집 모양이 다르다' },
+  한국사: { ...SCIENCE_NOTE, example: '예: 대동법은 광해군 때 시작' },
+  종합: { ask: '오늘 제일 아쉬웠던 문제 하나', example: '예: 수학 21번 계산 실수' },
+}
+
+/** 한 줄 최소 글자 수 (DB 함수 private.study_clean_note 와 같은 값) */
+const NOTE_MIN = 5
+export const NOTE_MAX = 200
+export const isNoteOk = (note: string) => [...note.trim()].length >= NOTE_MIN
+
+/** 그날(아침 6시 ~ 다음 날 아침 6시)의 'HH:MM' → 시각(ms). 새벽 0~6시는 다음 날짜 */
+export function timeOnDay(day: DateString, hhmm: string): number | null {
+  if (!/^\d{2}:\d{2}/.test(hhmm)) return null
+  const ms = Date.parse(`${day}T${hhmm.slice(0, 5)}:00+09:00`)
+  return Number(hhmm.slice(0, 2)) < DAY_START_HOUR ? ms + 24 * 60 * MINUTE : ms
+}
 
 /** 과목별 분, 많은 순 */
 export function minutesBySubject(sessions: StudySession[], now: number): [Subject, number][] {

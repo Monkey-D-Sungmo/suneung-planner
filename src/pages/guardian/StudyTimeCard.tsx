@@ -7,10 +7,10 @@ import { taskRange, unitsLabel } from '../../lib/plan'
 import { formatMinutes, formatSpan, minutesBySubject, needsAnswer, onDate, totalMinutes } from '../../lib/study'
 import type { DailyTaskWithBook, DateString, StudySession, Subject } from '../../types'
 
-type Item = { key: string; subject: Subject; title: string; range: string; sessions: StudySession[]; status: string }
+type Item = { key: string; note?: string; subject: Subject; title: string; range: string; sessions: StudySession[]; status: string }
 
 /** 그날의 할 일마다 공부 시간. 끝냈거나 시간을 잰 것만 */
-function dayItems(date: DateString, tasks: DailyTaskWithBook[], sessions: StudySession[]): Item[] {
+function dayItems(date: DateString, tasks: DailyTaskWithBook[], sessions: StudySession[], notes: Map<number, string>): Item[] {
   const items = tasks
     .filter((t) => t.task_date === date)
     .map((t): Item => {
@@ -22,6 +22,7 @@ function dayItems(date: DateString, tasks: DailyTaskWithBook[], sessions: StudyS
         title: t.book.title,
         range: taskRange(t),
         sessions: own,
+        note: t.done ? notes.get(t.id) : undefined,
         status: t.done ? '완료' : running ? '공부 중' : own.length > 0 ? '아직 완료 전' : '',
       }
     })
@@ -54,10 +55,13 @@ export default function StudyTimeCard({
   weekStart,
   isThisWeek,
   tasks,
+  notes,
 }: {
   weekStart: DateString
   isThisWeek: boolean
   tasks: DailyTaskWithBook[]
+  /** 완료할 때 적은 한 줄 (할 일 id → 글) */
+  notes: Map<number, string>
 }) {
   const [loaded, setLoaded] = useState<{ week: DateString; sessions: StudySession[]; now: number } | null>(null)
   const [failedWeek, setFailedWeek] = useState<DateString | null>(null)
@@ -91,8 +95,9 @@ export default function StudyTimeCard({
   const { sessions, now } = loaded
   const today = appToday()
   const subjects = minutesBySubject(sessions, now)
+  const manualMinutes = totalMinutes(sessions.filter((s) => s.manual), now)
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, 6 - i))
-    .map((date) => ({ date, items: dayItems(date, tasks, sessions), minutes: totalMinutes(onDate(sessions, date), now) }))
+    .map((date) => ({ date, items: dayItems(date, tasks, sessions, notes), minutes: totalMinutes(onDate(sessions, date), now) }))
     .filter((d) => d.items.length > 0)
 
   return (
@@ -101,6 +106,11 @@ export default function StudyTimeCard({
         {isThisWeek && <Total label="오늘" minutes={totalMinutes(onDate(sessions, today), now)} />}
         <Total label={isThisWeek ? '이번 주' : '이 주 합계'} minutes={totalMinutes(sessions, now)} />
       </dl>
+      {manualMinutes > 0 && (
+        <p className="mt-2 text-caption text-ink-2 tabular-nums">
+          앱으로 잰 시간 {formatMinutes(totalMinutes(sessions, now) - manualMinutes)} · 직접 입력 {formatMinutes(manualMinutes)}
+        </p>
+      )}
       {sessions.some((s) => needsAnswer(s, now)) && (
         <p className="mt-2 text-caption text-ink-2">2시간 넘게 켜 둔 공부가 있어요. 학생이 확인하기 전에는 2시간까지만 더해요.</p>
       )}
@@ -137,12 +147,11 @@ export default function StudyTimeCard({
                     </p>
                     <p className="mt-0.5 text-caption text-ink-2 tabular-nums">
                       <span className={item.status === '완료' ? 'font-semibold text-ok' : 'font-semibold'}>{item.status}</span>
-                      {' · '}
-                      {item.sessions.length > 0
-                        ? `${formatSpan(item.sessions, true)} · ${formatMinutes(totalMinutes(item.sessions, now))}`
-                        : '시간 기록 없음'}
-                      {item.sessions.some((s) => s.edited) && ' · 수정함'}
+                      {item.sessions.length === 0 && ' · 시간 기록 없음'}
                     </p>
+                    <TimeLine label="앱으로 잰 시간" sessions={item.sessions.filter((s) => !s.manual)} now={now} />
+                    <TimeLine label="직접 입력" sessions={item.sessions.filter((s) => s.manual)} now={now} />
+                    {item.note && <p className="mt-1 text-body leading-snug break-words text-ink">✍️ {item.note}</p>}
                   </li>
                 ))}
               </ul>
@@ -151,6 +160,18 @@ export default function StudyTimeCard({
         </div>
       )}
     </Card>
+  )
+}
+
+/** 잰 시간과 직접 적은 시간을 한 줄씩 따로 */
+function TimeLine({ label, sessions, now }: { label: string; sessions: StudySession[]; now: number }) {
+  if (sessions.length === 0) return null
+  return (
+    <p className="mt-0.5 text-caption text-ink-2 tabular-nums">
+      <span className="font-medium text-ink">{label}</span> {formatSpan(sessions, true)} · {formatMinutes(totalMinutes(sessions, now))}
+      {sessions.some((s) => s.edited) && ' · 끝난 시간 수정함'}
+      {sessions.some((s) => s.unconfirmed) && ' · 2시간 넘게 켜 두고 확인 안 함'}
+    </p>
   )
 }
 

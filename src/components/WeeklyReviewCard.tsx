@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { EMPTY_REFLECTION } from '../lib/reflection'
 import type { ReviewSubject } from '../lib/review'
 import { btnPrimary } from '../lib/ui'
+import { useHoldReload } from '../lib/version'
 import type { WeeklyReflection } from '../types'
 import ErrorBox from './ErrorBox'
 import { CheckIcon } from './icons'
@@ -29,7 +30,14 @@ export default function WeeklyReviewCard({
   onSave: (draft: WeeklyReflection | null) => Promise<void>
   onUndo: () => Promise<void>
 }) {
-  const [draft, setDraft] = useState(reflection?.saved ?? EMPTY_REFLECTION)
+  const [draft, setDraftValue] = useState(reflection?.saved ?? EMPTY_REFLECTION)
+  // 고르고 아직 저장 안 한 답이 있으면 자동 새로고침을 미룸
+  const [dirty, setDirty] = useState(false)
+  useHoldReload(dirty)
+  const setDraft = (next: WeeklyReflection) => {
+    setDraftValue(next)
+    setDirty(true)
+  }
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +48,7 @@ export default function WeeklyReviewCard({
       await save()
       setError(null)
       setOpen(false)
+      setDirty(false)
     } catch (e) {
       setError((e as Error).message)
     }

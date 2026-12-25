@@ -92,9 +92,9 @@ export async function generateDailyTasks(date: DateString): Promise<void> {
   if (error) throw new Error(`오늘 할 일을 만들지 못했습니다: ${error.message}`)
 }
 
-/** 할 일 체크/해제. 교재 완료량도 함께 바뀜 */
-export async function setTaskDone(taskId: number, done: boolean): Promise<void> {
-  const { error } = await supabase.rpc('set_task_done', { p_task_id: taskId, p_done: done })
+/** 완료 취소. 교재 완료량도 함께 줄어듦 (체크는 completeStudy·completeManually 로만 할 수 있음) */
+export async function undoTask(taskId: number): Promise<void> {
+  const { error } = await supabase.rpc('set_task_done', { p_task_id: taskId, p_done: false })
   if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
 }
 
@@ -410,15 +410,19 @@ export type StudyData = {
   now: () => number
 }
 
-/** 기간 안의 공부 시간 + 지금 진행 중인 것(날짜가 지났어도) */
-export async function fetchStudy(from: DateString, to: DateString): Promise<StudyData> {
+/**
+ * 기간 안의 공부 시간 + 지금 진행 중인 것(날짜가 지났어도).
+ * carriedFrom 을 주면 그날부터의 '이월되기 전 공부'도 같이 (이월된 할 일의 시간을 합칠 때)
+ */
+export async function fetchStudy(from: DateString, to: DateString, carriedFrom?: DateString): Promise<StudyData> {
+  const carried = carriedFrom ? `,and(task_id.is.null,study_date.gte.${carriedFrom})` : ''
   const [list, clock] = await Promise.all([
     supabase
       .from('study_sessions')
       .select(
-        'id, task_id, book_id, study_date, units, extra, started_at, ended_at, confirmed_at, edited, book:books(title, subject, unit, has_ot)',
+        'id, task_id, book_id, study_date, units, extra, started_at, ended_at, confirmed_at, edited, manual, unconfirmed, book:books(title, subject, unit, has_ot)',
       )
-      .or(`and(study_date.gte.${from},study_date.lte.${to}),ended_at.is.null`)
+      .or(`and(study_date.gte.${from},study_date.lte.${to}),ended_at.is.null${carried}`)
       .order('started_at'),
     supabase.rpc('study_clock').then((r) => ({ ...r, receivedAt: performance.now() })),
   ])
@@ -428,16 +432,70 @@ export async function fetchStudy(from: DateString, to: DateString): Promise<Stud
   return { sessions: list.data as unknown as StudySession[], now: () => base + performance.now() }
 }
 
-async function studyRpc(name: string, args: Record<string, unknown>): Promise<void> {
-  const { error } = await supabase.rpc(name, args)
-  if (error) throw new Error(`공부 시간을 저장하지 못했습니다: ${error.message}`)
+/** 학생 '오늘' 화면에 필요한 공부 상태 (019) */
+export type StudyToday = StudyData & {
+  /** 지금 하는 할 일(멈춤 포함). 없으면 null = 아무거나 시작할 수 있음 */
+  lockedTaskId: number | null
+  /** '시작을 깜빡했어요'를 오늘 이미 썼는지 */
+  manualUsed: boolean
+  /** 완료할 수 있는 최소 공부 시간(분). DB 함수 study_min_minutes 한 곳에서만 정함 */
+  minMinutes: number
+  notes: Map<number, string>
 }
 
-/** 시작·계속. 하던 다른 할 일은 자동으로 멈춤 */
+export async function fetchStudyToday(today: DateString, carriedFrom: DateString): Promise<StudyToday> {
+  const [study, state, min, notes] = await Promise.all([
+    fetchStudy(today, today, carriedFrom),
+    supabase.from('study_state').select('task_id, manual_on').maybeSingle(),
+    supabase.rpc('study_min_minutes'),
+    fetchStudyNotes(today, today),
+  ])
+  const error = state.error ?? min.error
+  if (error) throw new Error(`공부 상태를 불러오지 못했습니다: ${error.message}`)
+  const row = state.data as { task_id: number | null; manual_on: DateString | null } | null
+  return {
+    ...study,
+    lockedTaskId: row?.task_id ?? null,
+    manualUsed: row?.manual_on != null && row.manual_on >= today,
+    minMinutes: min.data as number,
+    notes,
+  }
+}
+
+/** 기간 안의 할 일마다 완료할 때 적은 한 줄 (할 일 id → 글) */
+export async function fetchStudyNotes(from: DateString, to: DateString): Promise<Map<number, string>> {
+  const { data, error } = await supabase
+    .from('study_notes')
+    .select('task_id, note, task:daily_tasks!inner(task_date)')
+    .gte('task.task_date', from)
+    .lte('task.task_date', to)
+  if (error) throw new Error(`한 줄 기록을 불러오지 못했습니다: ${error.message}`)
+  return new Map((data as { task_id: number; note: string }[]).map((r) => [r.task_id, r.note]))
+}
+
+async function studyRpc(name: string, args: Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.rpc(name, args)
+  if (!error) return
+  // P0001 = DB 함수가 한국어로 알려 주는 안내 → 그대로 보여 줌
+  throw new Error(error.code === 'P0001' ? error.message : `공부 시간을 저장하지 못했습니다: ${error.message}`)
+}
+
+/** 시작·이어서. 다른 할 일을 하는 중이면(멈춤 포함) DB가 거절 */
 export const startStudy = (taskId: number) => studyRpc('study_start', { p_task_id: taskId })
 export const pauseStudy = (sessionId: number) => studyRpc('study_pause', { p_session_id: sessionId })
-/** 진행 중이면 끝내고 체크 + 진도 반영 (시작한 적 없으면 시간 없이 완료) */
-export const finishStudy = (taskId: number) => studyRpc('study_finish', { p_task_id: taskId })
+/** 30분이 됐으면 한 줄과 함께 체크 + 진도 반영 + 잠금 풀기 */
+export const completeStudy = (taskId: number, note: string) =>
+  studyRpc('study_complete', { p_task_id: taskId, p_note: note })
+/** 나중에 이어서: 체크 없이 시간은 남기고 잠금만 풀기 */
+export const leaveStudy = (taskId: number) => studyRpc('study_leave', { p_task_id: taskId })
+/** 시작을 깜빡했어요: 실제 시각을 적고 바로 완료 (하루 한 번) */
+export const completeManually = (taskId: number, startedAt: number, endedAt: number, note: string) =>
+  studyRpc('study_manual', {
+    p_task_id: taskId,
+    p_started_at: new Date(startedAt).toISOString(),
+    p_ended_at: new Date(endedAt).toISOString(),
+    p_note: note,
+  })
 /** '응, 공부 중' */
 export const confirmStudy = (sessionId: number) => studyRpc('study_still', { p_session_id: sessionId })
 export const fixStudyEnd = (sessionId: number, endedAt: string) =>

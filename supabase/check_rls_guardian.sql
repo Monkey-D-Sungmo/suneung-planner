@@ -11,8 +11,8 @@ truncate rls_result;
 do $$
 declare
   guardian uuid := (select id from public.users where role = 'guardian' limit 1);
-  n_books int; n_tasks int; n_phases int; n_exams int; n_scores int; n_targets int; n_users int; n_rbooks int; n_rlogs int; n_reviews int; n_study int := 0; n_refl int;
-  r_books int; r_tasks int; r_phases int; r_exams int; r_scores int; r_targets int; r_users int; r_rbooks int; r_rlogs int; r_reviews int; r_study int; r_refl int;
+  n_books int; n_tasks int; n_phases int; n_exams int; n_scores int; n_targets int; n_users int; n_rbooks int; n_rlogs int; n_reviews int; n_study int := 0; n_refl int; n_notes int := 0; n_state int := 0;
+  r_books int; r_tasks int; r_phases int; r_exams int; r_scores int; r_targets int; r_users int; r_rbooks int; r_rlogs int; r_reviews int; r_study int; r_refl int; r_notes int; r_state int;
 begin
   if guardian is null then
     raise exception 'users 테이블에 보호자(guardian)가 없습니다. seed_users.sql을 먼저 실행하세요.';
@@ -35,6 +35,8 @@ begin
     select count(*) into r_reviews from public.weekly_reviews;
     select count(*) into r_study from public.study_sessions;
     select count(*) into r_refl from public.weekly_reflections;
+    select count(*) into r_notes from public.study_notes;
+    select count(*) into r_state from public.study_state;
 
     update public.books set total = total + 1;              get diagnostics n_books = row_count;
     update public.daily_tasks set done = not done;          get diagnostics n_tasks = row_count;
@@ -53,6 +55,16 @@ begin
       delete from public.study_sessions;                    get diagnostics n_study = row_count;
     exception when insufficient_privilege then
       n_study := 0;
+    end;
+    begin
+      update public.study_notes set note = note || '!';    get diagnostics n_notes = row_count;
+    exception when insufficient_privilege then
+      n_notes := 0;
+    end;
+    begin
+      delete from public.study_state;                       get diagnostics n_state = row_count;
+    exception when insufficient_privilege then
+      n_state := 0;
     end;
 
     -- 혹시 바뀐 게 있어도 전부 되돌리기
@@ -73,7 +85,9 @@ begin
     ('독서 기록(reading_logs) 삭제', n_rlogs, r_rlogs),
     ('주간 복습(weekly_reviews) 삭제', n_reviews, r_reviews),
     ('공부 시간(study_sessions) 삭제', n_study, r_study),
-    ('돌아보기(weekly_reflections) 수정', n_refl, r_refl);
+    ('돌아보기(weekly_reflections) 수정', n_refl, r_refl),
+    ('한 줄 기록(study_notes) 수정', n_notes, r_notes),
+    ('잠금 상태(study_state) 삭제', n_state, r_state);
 end $$;
 
 select * from rls_result;

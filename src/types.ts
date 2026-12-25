@@ -112,6 +112,10 @@ export type StudySession = {
   confirmed_at: string | null
   /** 끝난 시간을 고쳤음 */
   edited: boolean
+  /** '시작을 깜빡했어요'로 직접 적은 시간 */
+  manual: boolean
+  /** 2시간 넘게 켜 둔 채 확인을 못 함 → 30분 계산에 안 들어감 */
+  unconfirmed: boolean
   book: Pick<Book, 'title' | 'subject' | 'unit' | 'has_ot'>
 }
 

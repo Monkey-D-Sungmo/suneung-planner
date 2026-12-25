@@ -29,7 +29,7 @@
 **학생의 하루**
 
 1. 휴대폰 홈 화면의 앱 아이콘을 누른다 → 바로 **오늘** 화면 (D-day, 이번 주 완료율, 오늘 할 일)
-2. 공부할 때 **시작**, 끝나면 **완료**를 누른다 → 체크 + 공부 시간 기록. 시작을 깜빡했으면 **시간 없이 완료** (하루 체크는 **10초 안에**)
+2. 공부할 때 **시작**, 끝나면 **완료**를 누른다 → 체크 + 공부 시간 기록. 한 번에 한 과목만 할 수 있고, 완료할 때 오늘 배운 것을 한 줄 적는다. 시작을 깜빡했으면 하루 한 번 실제 시각을 직접 적는다
 3. 못 한 일은 다음 날 맨 위에 **이월** 표시와 함께 다시 나온다. 3일 이상 쌓이면 분량을 줄이자는 안내가 뜬다
 4. 모의고사를 본 날에는 **모의고사** 탭에서 과목별 원점수·등급·백분위를 입력한다
 
@@ -51,6 +51,7 @@
 | 주간 요약 (보호자) | 완료율, 공부한 날 수, 이번 주 잘한 점, 최근 모의고사 | <!-- ![주간 요약](docs/screenshots/weekly.png) --> (캡처 자리) |
 | 설정 | 단계 기간(수능일), 목표 등급, 교재 추가·수정·삭제 | <!-- ![설정](docs/screenshots/settings.png) --> (캡처 자리) |
 | 공부 시간 | 할 일마다 시작·잠깐 멈춤·완료. DB 서버 시각으로 저장해 앱을 꺼도 이어짐. 2시간 넘게 켜 두면 확인 | 학생, 보호자(합계·과목별·시각 읽기) |
+| 한 번에 한 과목 | 하는 동안 다른 과목 잠금, 최소 시간을 채워야 완료, 과목별 한 줄 기록. 규칙은 화면과 DB 양쪽에서 지킴 | 학생, 보호자(한 줄·직접 입력 구분 읽기) |
 | 이번 주 복습 | 일요일마다 월~토에 공부한 범위를 과목별로 모아 보여 주고 한 번에 체크. 누르기만 하는 1분 '돌아보기'(과목별 기분·이유, 집중, 양, 다음 주 다짐) | 학생, 보호자(읽기) |
 | 독서 | 하루 분량 없이 마감날만 정해 읽은 쪽·한 문장 소감을 기록, 다 읽은 책 목록 | 학생, 보호자(읽기) |
 
@@ -93,6 +94,8 @@ erDiagram
     books ||--o{ daily_tasks : "교재의 하루 할 일"
     books ||--o{ study_sessions : "교재의 공부 시간"
     daily_tasks |o--o{ study_sessions : "할 일의 공부 구간"
+    daily_tasks ||--o| study_notes : "완료할 때 한 줄"
+    users ||--o| study_state : "지금 잠긴 할 일"
     users ||--o{ weekly_reflections : "일요일 돌아보기"
     users ||--o{ mock_exams : "학생의 모의고사"
     mock_exams ||--o{ exam_scores : "과목별 점수"
@@ -139,6 +142,17 @@ erDiagram
         timestamptz started_at
         timestamptz ended_at "진행 중이면 비움"
         bool edited "끝난 시간 고침"
+        bool manual "직접 입력"
+        bool unconfirmed "확인 안 된 시간"
+    }
+    study_notes {
+        bigint task_id PK
+        text note
+    }
+    study_state {
+        uuid student_id PK
+        bigint task_id FK "지금 하는 할 일"
+        date manual_on "직접 입력을 쓴 날"
     }
     weekly_reflections {
         date week_start PK "그 주 월요일"
@@ -193,7 +207,7 @@ cp .env.example .env        # .env 만들고 Supabase URL·anon key 넣기
 npm run dev                 # 개발 서버 실행 → http://localhost:5173
 ```
 
-Supabase SQL Editor에서 실행 순서: `001_users` → `002_study_tables` → `seed_users` → `seed_study` → `003` 부터 `018` 까지 번호 순서대로
+Supabase SQL Editor에서 실행 순서: `001_users` → `002_study_tables` → `seed_users` → `seed_study` → `003` 부터 `019` 까지 번호 순서대로
 
 ## 어려웠던 점과 해결 방법
 

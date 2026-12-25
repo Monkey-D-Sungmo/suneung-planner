@@ -8,6 +8,7 @@ import {
   fetchLongCarried,
   fetchMockExams,
   fetchPhases,
+  fetchStudyNotes,
   fetchTargetGrades,
   findCurrentPhase,
   type LongCarriedBook,
@@ -34,6 +35,7 @@ import type {
 import ReadingCard from './ReadingCard'
 import ReflectionCard from './ReflectionCard'
 import ReviewStatusCard from './ReviewStatusCard'
+import StudyNotesCard from './StudyNotesCard'
 import StudyTimeCard from './StudyTimeCard'
 import { reviewRanges } from '../../lib/review'
 
@@ -50,7 +52,7 @@ export default function WeeklySummary() {
   const thisWeekStart = weekRange(appToday()).start
   const [weekStart, setWeekStart] = useState(thisWeekStart)
   const [base, setBase] = useState<Base | null>(null)
-  const [tasks, setTasks] = useState<{ week: string; list: DailyTaskWithBook[] } | null>(null)
+  const [tasks, setTasks] = useState<{ week: string; list: DailyTaskWithBook[]; notes: Map<number, string> | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const loadBase = useCallback(() => {
@@ -73,8 +75,14 @@ export default function WeeklySummary() {
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     let cancelled = false
-    fetchDailyTasks(weekStart, addDays(weekStart, 6))
-      .then((list) => !cancelled && setTasks({ week: weekStart, list }))
+    const weekEnd = addDays(weekStart, 6)
+    // 한 줄 기록을 못 불러와도 나머지 요약은 그대로 보임
+    const notesOrNull = fetchStudyNotes(weekStart, weekEnd).catch((e: Error) => {
+      console.error(e.message)
+      return null
+    })
+    Promise.all([fetchDailyTasks(weekStart, weekEnd), notesOrNull])
+      .then(([list, notes]) => !cancelled && setTasks({ week: weekStart, list, notes }))
       .catch((e: Error) => !cancelled && setError(e.message))
     return () => {
       cancelled = true
@@ -82,6 +90,7 @@ export default function WeeklySummary() {
   }, [weekStart, retry])
 
   const weekTasks = tasks?.week === weekStart ? tasks.list : null
+  const notes = tasks?.week === weekStart ? tasks.notes : null
   const isThisWeek = weekStart === thisWeekStart
 
   return (
@@ -157,7 +166,10 @@ export default function WeeklySummary() {
             <ReflectionCard weekStart={weekStart} />
           </div>
           <div className="mt-3">
-            <StudyTimeCard weekStart={weekStart} isThisWeek={isThisWeek} tasks={weekTasks} />
+            <StudyTimeCard weekStart={weekStart} isThisWeek={isThisWeek} tasks={weekTasks} notes={notes ?? new Map()} />
+          </div>
+          <div className="mt-3">
+            <StudyNotesCard tasks={weekTasks} notes={notes} />
           </div>
           <WeekContent base={base} summary={summarizeWeek(weekTasks, weekStart)} weekStart={weekStart} />
         </>

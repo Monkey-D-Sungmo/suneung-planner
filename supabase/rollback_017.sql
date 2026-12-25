@@ -3,6 +3,14 @@
 -- 이걸 실행해도 앱은 '시간 없이 완료'로 계속 체크할 수 있습니다.
 
 begin;
+-- 019 를 실행한 뒤라면 rollback_019.sql 을 먼저 실행해야 함 (안 그러면 체크가 막힌 채로 남음)
+do $$
+begin
+  if to_regprocedure('public.study_complete(bigint, text)') is not null then
+    raise exception 'rollback_019.sql 을 먼저 실행해 주세요. 아무것도 바꾸지 않았습니다.';
+  end if;
+end
+$$;
 drop function if exists public.study_fix_end(bigint, timestamptz);
 drop function if exists public.study_still(bigint);
 drop function if exists public.study_finish(bigint);
