@@ -233,14 +233,20 @@ export type ReadingBook = {
   author: string
   /** 전체 쪽수. 모르면 null (시작할 때 입력) */
   total_pages: number | null
-  /** '시작하기'를 누른 날, null 이면 시작 전 */
+  /** 시작한 날 (앞 책을 끝내면 저절로, 또는 '시작하기'), null 이면 시작 전 */
   started_on: DateString | null
   due_date: DateString | null
   /** 다 읽은 날, null 이면 아직 */
   finished_on: DateString | null
-  /** 전체 소감 */
+  /** 전체 소감 (024 부터 한 줄에 한 문장씩 세 줄) */
   review: string | null
+  /** 읽을 순서. 학생이 넣은 책은 null (맨 아래) */
+  sort_order: number | null
+  /** 시작 예정일. 보호자의 '사야 하는 날' 계산용 */
+  start_date: DateString | null
+  /** 샀음. 보호자만 바꿈, 안 산 책은 시작되지 않음 */
+  purchased: boolean
   logs: ReadingLog[]
 }
 
-export type ReadingBookInput = Omit<ReadingBook, 'id' | 'logs'>
+export type ReadingBookInput = Omit<ReadingBook, 'id' | 'logs' | 'sort_order' | 'start_date' | 'purchased'>

@@ -424,7 +424,7 @@ export default function Today() {
         </div>
       )}
 
-      <ReadingLine today={today} />
+      <ReadingLine />
       {notice && <Notice message={notice} onClose={() => setNotice(null)} />}
     </section>
   )

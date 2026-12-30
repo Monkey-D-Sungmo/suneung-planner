@@ -326,7 +326,7 @@ export async function fetchReadingBooks(): Promise<ReadingBook[]> {
   const { data, error } = await supabase
     .from('reading_books')
     .select(
-      'id, title, author, total_pages, started_on, due_date, finished_on, review, logs:reading_logs(id, book_id, log_date, page, note)',
+      'id, title, author, total_pages, started_on, due_date, finished_on, review, sort_order, start_date, purchased, logs:reading_logs(id, book_id, log_date, page, note)',
     )
     .order('id')
   if (error) throw new Error(`독서 기록을 불러오지 못했습니다: ${error.message}`)
@@ -335,6 +335,18 @@ export async function fetchReadingBooks(): Promise<ReadingBook[]> {
     ...b,
     logs: [...b.logs].sort((x, y) => y.log_date.localeCompare(x.log_date) || y.id - x.id),
   }))
+}
+
+/** 읽는 책이 없으면 다음 책을 시작 (샀을 때만). 학생이 독서 탭을 열 때 */
+export async function startNextReading(today: DateString): Promise<void> {
+  const { error } = await supabase.rpc('start_next_reading', { p_date: today })
+  if (error) throw new Error(`다음 책을 시작하지 못했습니다: ${error.message}`)
+}
+
+/** 보호자가 독서책의 '샀음'만 바꿈. 읽는 책이 없으면 산 책이 바로 시작됨 */
+export async function setReadingPurchased(id: number, purchased: boolean, today: DateString): Promise<void> {
+  const { error } = await supabase.rpc('set_reading_purchased', { p_book_id: id, p_purchased: purchased, p_date: today })
+  if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
 }
 
 export async function addReadingBook(values: Partial<ReadingBookInput> & { title: string }): Promise<void> {

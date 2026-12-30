@@ -2,49 +2,108 @@ import { useCallback, useEffect, useState } from 'react'
 import ErrorBox from '../../components/ErrorBox'
 import { CheckIcon, ExternalIcon } from '../../components/icons'
 import SubjectTag from '../../components/SubjectTag'
-import { aladinSearchUrl, fetchBookStatuses, setBookPurchased } from '../../lib/data'
+import {
+  aladinSearchUrl,
+  fetchBookStatuses,
+  fetchReadingBooks,
+  setBookPurchased,
+  setReadingPurchased,
+} from '../../lib/data'
 import { addDays, appToday, diffDays } from '../../lib/date'
 import { btnSmall, emptyClass } from '../../lib/ui'
-import type { BookStatus, DateString } from '../../types'
+import type { BookStatus, DateString, ReadingBook, Subject } from '../../types'
 
 /** 사야 하는 날이 이만큼 안으로 남으면 '빨리 사야 할 책' */
 const SOON_DAYS = 14
 
-/** 사야 하는 날 = 시작 예정일 하루 전. 시작 예정일이 없으면 null (날짜 미정) */
-const buyBy = (book: BookStatus) => (book.start_date ? addDays(book.start_date, -1) : null)
-const releaseNote = (book: BookStatus) => book.release_note?.trim() || null
-const isFinished = (book: BookStatus) => book.completed >= book.total
+/** 교재와 독서책을 같은 모양으로 */
+type Item = {
+  key: string
+  id: number
+  kind: 'study' | 'reading'
+  subject: Subject | '독서'
+  title: string
+  price: number | null
+  optional: boolean
+  /** 출간 전이면 그 메모 ('1월 말 출간 예정') */
+  releaseNote: string | null
+  /** 사야 하는 날 = 시작 예정일 하루 전. 시작 예정일이 없으면 null (날짜 미정) */
+  buyBy: DateString | null
+  purchased: boolean
+  finished: boolean
+  status: string
+  /** 산 책을 되돌릴 수 있는지 (DB 함수도 같은 규칙으로 막음) */
+  canUndo: boolean
+}
 
-/** 안 산 책을 급한 것과 나중 것으로. 선택 교재와 출간 전인 책은 급한 쪽에 넣지 않음 */
-function groupBooks(books: BookStatus[], today: DateString) {
-  // 사야 하는 날이 빠른 순서, 날짜 미정은 맨 아래 (같으면 교재 순서 그대로)
-  const toBuy = books
-    .filter((b) => !b.purchased && !isFinished(b))
-    .sort((a, b) => (buyBy(a) ?? '9999').localeCompare(buyBy(b) ?? '9999'))
-  const isSoon = (b: BookStatus) => {
-    const day = buyBy(b)
-    return !b.optional && !releaseNote(b) && day !== null && diffDays(today, day) <= SOON_DAYS
-  }
+const dayBefore = (date: DateString | null) => (date ? addDays(date, -1) : null)
+
+function studyItem(b: BookStatus): Item {
+  const finished = b.completed >= b.total
   return {
-    soon: toBuy.filter(isSoon),
-    later: toBuy.filter((b) => !isSoon(b)),
-    bought: books.filter((b) => b.purchased || isFinished(b)),
+    key: `study-${b.id}`,
+    id: b.id,
+    kind: 'study',
+    subject: b.subject,
+    title: b.title,
+    price: b.price,
+    optional: b.optional,
+    releaseNote: b.release_note?.trim() || null,
+    buyBy: dayBefore(b.start_date),
+    purchased: b.purchased,
+    finished,
+    status: finished ? '다 끝냄' : !b.started ? '아직 시작 전' : b.unlocked ? '공부 중' : '앞 책을 끝내면 시작',
+    canUndo: !b.started && b.completed === 0,
   }
 }
 
-/** 보호자 교재 화면: 살 책을 급한 순서로. 바꿀 수 있는 것은 '샀음' 하나 */
+function readingItem(b: ReadingBook): Item {
+  return {
+    key: `reading-${b.id}`,
+    id: b.id,
+    kind: 'reading',
+    subject: '독서',
+    title: b.title,
+    price: null,
+    optional: false,
+    releaseNote: null,
+    buyBy: dayBefore(b.start_date),
+    purchased: b.purchased,
+    finished: !!b.finished_on,
+    status: b.finished_on ? '다 읽음' : b.started_on ? '읽는 중' : '아직 시작 전',
+    // 저절로 시작됐어도 쪽수나 기록을 적기 전이면 되돌릴 수 있음
+    canUndo: !b.finished_on && b.logs.length === 0 && !(b.started_on && b.total_pages),
+  }
+}
+
+/** 안 산 책을 급한 것과 나중 것으로. 선택 교재와 출간 전인 책은 급한 쪽에 넣지 않음 */
+function groupBooks(items: Item[], today: DateString) {
+  // 사야 하는 날이 빠른 순서, 날짜 미정은 맨 아래 (같으면 교재 순서 그대로)
+  const toBuy = items
+    .filter((b) => !b.purchased && !b.finished)
+    .sort((a, b) => (a.buyBy ?? '9999').localeCompare(b.buyBy ?? '9999'))
+  const isSoon = (b: Item) =>
+    !b.optional && !b.releaseNote && b.buyBy !== null && diffDays(today, b.buyBy) <= SOON_DAYS
+  return {
+    soon: toBuy.filter(isSoon),
+    later: toBuy.filter((b) => !isSoon(b)),
+    bought: items.filter((b) => b.purchased || b.finished),
+  }
+}
+
+/** 보호자 교재 화면: 살 책(교재 + 독서책)을 급한 순서로. 바꿀 수 있는 것은 '샀음' 하나 */
 export default function GuardianBooks() {
-  const [books, setBooks] = useState<BookStatus[] | null>(null)
+  const [books, setBooks] = useState<Item[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   /** 방금 '샀어요'를 누른 책 (바로 되돌릴 수 있게) */
-  const [justBought, setJustBought] = useState<BookStatus | null>(null)
+  const [justBought, setJustBought] = useState<Item | null>(null)
 
   const reload = useCallback(
     () =>
-      fetchBookStatuses()
-        .then((b) => {
-          setBooks(b)
+      Promise.all([fetchBookStatuses(), fetchReadingBooks()])
+        .then(([study, reading]) => {
+          setBooks([...study.map(studyItem), ...reading.map(readingItem)])
           setError(null)
         })
         .catch((e: Error) => setError(e.message)),
@@ -54,12 +113,12 @@ export default function GuardianBooks() {
     reload()
   }, [reload])
 
-  async function setPurchased(book: BookStatus, purchased: boolean) {
+  async function setPurchased(book: Item, purchased: boolean) {
     const ask = purchased ? `'${book.title}'을(를) 샀나요?` : `'${book.title}'을(를) 다시 '안 산 책'으로 옮길까요?`
     if (!window.confirm(ask)) return
     setBusy(true)
     try {
-      await setBookPurchased(book.id, purchased, appToday())
+      await (book.kind === 'study' ? setBookPurchased : setReadingPurchased)(book.id, purchased, appToday())
       setJustBought(purchased ? book : null)
       await reload()
     } catch (e) {
@@ -108,7 +167,7 @@ export default function GuardianBooks() {
             </p>
             <ul className="mt-3 flex flex-col gap-3">
               {soon.map((book) => (
-                <ToBuyCard key={book.id} book={book} today={today} urgent busy={busy} onBuy={() => setPurchased(book, true)} />
+                <ToBuyCard key={book.key} book={book} today={today} urgent busy={busy} onBuy={() => setPurchased(book, true)} />
               ))}
             </ul>
           </>
@@ -122,7 +181,7 @@ export default function GuardianBooks() {
         ) : (
           <ul className="mt-3 flex flex-col gap-3">
             {later.map((book) => (
-              <ToBuyCard key={book.id} book={book} today={today} busy={busy} onBuy={() => setPurchased(book, true)} />
+              <ToBuyCard key={book.key} book={book} today={today} busy={busy} onBuy={() => setPurchased(book, true)} />
             ))}
           </ul>
         )}
@@ -132,16 +191,15 @@ export default function GuardianBooks() {
         <summary className="min-h-11 cursor-pointer py-3 text-body font-semibold">산 책 {bought.length}권</summary>
         <ul className="divide-y divide-line border-t border-line">
           {bought.map((book) => (
-            <li key={book.id} className="flex items-center gap-3 py-3">
+            <li key={book.key} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
-                <SubjectTag subject={book.subject} plain />
+                <KindTag item={book} />
                 <p className="mt-0.5 text-body leading-snug">{book.title}</p>
                 <p className="mt-0.5 text-caption text-ink-2">
-                  {priceText(book)} · {statusText(book)}
+                  {priceText(book)} · {book.status}
                 </p>
               </div>
-              {/* 시작한 책은 되돌릴 수 없음 (DB 함수도 막음) */}
-              {!book.started && book.completed === 0 && (
+              {book.canUndo && (
                 <button type="button" disabled={busy} onClick={() => setPurchased(book, false)} className={`${btnSmall} shrink-0 px-3`}>
                   되돌리기
                 </button>
@@ -153,16 +211,25 @@ export default function GuardianBooks() {
 
       <p className="px-1 text-caption text-ink-2">
         사야 하는 날은 시작 예정일 하루 전이에요. 샀어요를 누르면 시작할 때 할 일이 저절로 나오고, 늦게 사면 누른 다음 날부터
-        나와요. 선택 교재와 날짜 미정인 책은 학생이 '시작하기'를 눌러야 해요.
+        나와요. 선택 교재와 날짜 미정인 책은 학생이 '시작하기'를 눌러야 해요. 독서책은 앞 책을 다 읽으면
+        저절로 시작돼요.
       </p>
     </div>
   )
 }
 
-const priceText = (book: BookStatus) => (book.price === null ? '값 모름' : `${book.price.toLocaleString('ko-KR')}원`)
+const priceText = (book: Item) => (book.price === null ? '값 모름' : `${book.price.toLocaleString('ko-KR')}원`)
 
-const statusText = (book: BookStatus) =>
-  isFinished(book) ? '다 끝냄' : !book.started ? '아직 시작 전' : book.unlocked ? '공부 중' : '앞 책을 끝내면 시작'
+/** 과목 표시. 독서책은 과목 색 대신 회색 점 */
+function KindTag({ item }: { item: Item }) {
+  if (item.subject !== '독서') return <SubjectTag subject={item.subject} plain />
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-caption font-medium text-ink-2">
+      <span aria-hidden className="size-2 rounded-full bg-ink-3" />
+      독서
+    </span>
+  )
+}
 
 function ToBuyCard({
   book,
@@ -171,7 +238,7 @@ function ToBuyCard({
   busy,
   onBuy,
 }: {
-  book: BookStatus
+  book: Item
   today: DateString
   urgent?: boolean
   busy: boolean
@@ -182,7 +249,7 @@ function ToBuyCard({
       <div className="min-w-0 flex-1">
         <p className={`text-body font-bold tabular-nums ${urgent ? 'text-err' : 'text-ink'}`}>{whenText(book, today)}</p>
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <SubjectTag subject={book.subject} plain />
+          <KindTag item={book} />
           {book.optional && (
             <span className="rounded-full border border-line-strong px-2 text-caption text-ink-2">선택</span>
           )}
@@ -219,10 +286,9 @@ function ToBuyCard({
 }
 
 /** '1/12까지 · D-13', '1/12까지 · 늦었어요', '1월 말 출간 예정', '날짜 미정' */
-function whenText(book: BookStatus, today: DateString) {
-  const note = releaseNote(book)
-  if (note) return note.replace(/^\d{4}년 /, '')
-  const day = buyBy(book)
+function whenText(book: Item, today: DateString) {
+  if (book.releaseNote) return book.releaseNote.replace(/^\d{4}년 /, '')
+  const day = book.buyBy
   if (!day) return '날짜 미정'
   const left = diffDays(today, day)
   const [, m, d] = day.split('-').map(Number)

@@ -10,19 +10,29 @@ import {
   deleteReadingBook,
   deleteReadingLog,
   fetchReadingBooks,
+  startNextReading,
   updateReadingBook,
   updateReadingLog,
 } from '../../lib/data'
 import { appToday, formatShortDate } from '../../lib/date'
-import { useAppToday } from '../../lib/useAppToday'
-import { currentPage, finishedBooks, reachedEnd, readingNow } from '../../lib/reading'
+import {
+  currentPage,
+  dueText,
+  finishedBooks,
+  joinSentences,
+  nextBooks,
+  reachedEnd,
+  readingNow,
+  reviewSentences,
+  SENTENCE_MIN,
+} from '../../lib/reading'
 import { btnPrimary, btnSecondary, btnSmall, emptyClass, inputClass, labelClass } from '../../lib/ui'
 import type { ReadingBook, ReadingLog } from '../../types'
 
 const onlyDigits = (s: string) => s.replace(/[^0-9]/g, '')
 const textareaClass = `${inputClass} resize-none py-2.5`
 
-/** 독서 탭: 하루 분량 없이 마감날만. 책 추가·수정·기록 모두 학생이 여기서 */
+/** 독서 탭: 하루 분량 없이 마감날만. 책 추가·수정·기록 모두 학생이 여기서. 다음 책은 앞 책을 끝내면 저절로 시작 */
 export default function Reading() {
   const [books, setBooks] = useState<ReadingBook[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +40,10 @@ export default function Reading() {
 
   const reload = useCallback(
     () =>
-      fetchReadingBooks()
+      // 다음 책을 시작하지 못해도 독서 탭은 그대로 보임
+      startNextReading(appToday())
+        .catch((e: Error) => console.error(e.message))
+        .then(fetchReadingBooks)
         .then((b) => {
           setBooks(b)
           setError(null)
@@ -43,7 +56,7 @@ export default function Reading() {
   }, [reload])
 
   const now = readingNow(books ?? [])
-  const waiting = (books ?? []).filter((b) => !b.started_on && !b.finished_on)
+  const next = nextBooks(books ?? [])
   const finished = finishedBooks(books ?? [])
 
   return (
@@ -75,15 +88,42 @@ export default function Reading() {
 
       {books && (
         <>
-          {now.length === 0 && waiting.length === 0 && !adding && (
-            <p className={emptyClass}>지금 읽는 책이 없어요. '+ 새 책'으로 추가해 보세요.</p>
+          <div>
+            <h2 className="px-1 text-body font-semibold">지금 읽는 책</h2>
+            {now.length > 0 ? (
+              <>
+                <p className="mt-1 px-1 text-caption leading-snug break-keep text-ink-2">
+                  편하게 읽어. 대신 앞에서부터 끝까지! 모르는 게 나와도 넘어가면서 읽기
+                </p>
+                <div className="mt-2.5 flex flex-col gap-2.5">
+                  {now.map((book) => (
+                    <ReadingNowCard key={book.id} book={book} reload={reload} />
+                  ))}
+                </div>
+              </>
+            ) : next.length > 0 && !next[0].purchased ? (
+              <div className="mt-2.5 rounded-xl border border-dashed border-outline p-5 text-center">
+                <p className="text-caption text-ink-2">{next[0].title}</p>
+                <p className="mt-1 text-body font-semibold text-main">책을 받으면 시작해!</p>
+              </div>
+            ) : (
+              <p className={`${emptyClass} mt-2.5`}>지금 읽는 책이 없어요. '+ 새 책'으로 추가해 보세요.</p>
+            )}
+          </div>
+
+          {next.length > 0 && (
+            <div>
+              <h2 className="mb-2.5 flex items-baseline justify-between px-1">
+                <span className="text-body font-semibold">다음 책</span>
+                <span className="text-caption text-ink-2">{next.length}권</span>
+              </h2>
+              <div className="flex flex-col gap-2.5">
+                {next.map((book) => (
+                  <NextBookCard key={book.id} book={book} reload={reload} />
+                ))}
+              </div>
+            </div>
           )}
-          {now.map((book) => (
-            <ReadingNowCard key={book.id} book={book} reload={reload} />
-          ))}
-          {waiting.map((book) => (
-            <WaitingCard key={book.id} book={book} reload={reload} />
-          ))}
 
           <div>
             <h2 className="mb-2.5 flex items-baseline justify-between px-1">
@@ -110,7 +150,6 @@ type Reload = () => Promise<void>
 
 /** 지금 읽는 책: 진도, '읽었어요' / '다 읽었어요', 읽은 기록 */
 function ReadingNowCard({ book, reload }: { book: ReadingBook; reload: Reload }) {
-  const { today } = useAppToday() // 날짜가 바뀌면 마감 D-day 도 바뀜 (입력 중인 내용은 그대로)
   // 열려 있는 입력칸 하나 (숫자 = 고치는 기록의 id)
   const [open, setOpen] = useState<'log' | 'finish' | 'edit' | number | null>(null)
   const close = () => setOpen(null)
@@ -129,10 +168,12 @@ function ReadingNowCard({ book, reload }: { book: ReadingBook; reload: Reload })
   const end = reachedEnd(book)
   return (
     <Card>
-      <ReadingProgress book={book} today={today} />
+      <ReadingProgress book={book} />
 
       <div className="mt-4">
-        {open === 'log' && !end ? (
+        {!book.total_pages ? (
+          <PagesForm book={book} reload={reload} />
+        ) : open === 'log' && !end ? (
           <LogForm book={book} onSaved={saved} onCancel={close} />
         ) : open === 'finish' && end ? (
           <FinishForm book={book} onSaved={saved} onCancel={close} />
@@ -161,8 +202,50 @@ function ReadingNowCard({ book, reload }: { book: ReadingBook; reload: Reload })
   )
 }
 
-/** 아직 시작 전인 책. 쪽수를 모르면 시작할 때 먼저 물어봄 */
-function WaitingCard({ book, reload }: { book: ReadingBook; reload: Reload }) {
+/**
+ * 저절로 시작된 책의 쪽수를 아직 모를 때: 기록하기 전에 먼저 적음
+ */
+function PagesForm({ book, reload }: { book: ReadingBook; reload: Reload }) {
+  const [pages, setPages] = useState('')
+  const { busy, error, run } = useSave()
+  return (
+    <form
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault()
+        void run(async () => {
+          if (!Number(pages)) throw new Error('전체 쪽수를 적어 주세요. 책 마지막 쪽 번호예요.')
+          await updateReadingBook(book.id, { total_pages: Number(pages) })
+          await reload()
+        })
+      }}
+    >
+      <div className="flex items-end gap-2">
+        <label className={`${labelClass} min-w-0 flex-1`}>
+          전체 쪽수를 먼저 적어 줘
+          <input
+            inputMode="numeric"
+            maxLength={5}
+            placeholder="마지막 쪽 번호"
+            value={pages}
+            onChange={(e) => setPages(onlyDigits(e.target.value))}
+            className={inputClass}
+          />
+        </label>
+        <button type="submit" disabled={busy} className={`${btnPrimary} shrink-0`}>
+          저장
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-caption text-err">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+/** 다음 책. 순서가 정해진 책은 저절로 시작되고, 학생이 넣은 책만 '시작하기'로 먼저 읽을 수 있음 */
+function NextBookCard({ book, reload }: { book: ReadingBook; reload: Reload }) {
   const [form, setForm] = useState<'edit' | 'start' | null>(null)
   const { busy, error, run } = useSave()
 
@@ -189,23 +272,23 @@ function WaitingCard({ book, reload }: { book: ReadingBook; reload: Reload }) {
     })
   }
   return (
-    <Card>
-      <p className="text-title leading-snug break-words">{book.title}</p>
-      <p className="mt-0.5 text-caption text-ink-2">
-        {[book.author, book.total_pages && `${book.total_pages}쪽`, book.due_date && `마감 ${formatShortDate(book.due_date)}`]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      {error && <p className="mt-2 text-caption text-err">{error}</p>}
-      <div className="mt-4 flex gap-2">
-        <button onClick={() => setForm('edit')} disabled={busy} className={btnSecondary}>
-          수정
-        </button>
-        <button onClick={start} disabled={busy} className={`${btnPrimary} flex-1`}>
+    <div className="rounded-xl border border-outline bg-card px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-body leading-snug font-semibold break-keep wrap-anywhere">{book.title}</p>
+          <p className="mt-0.5 text-caption text-ink-2 tabular-nums">
+            {[book.author, dueText(book)].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <TextButton onClick={() => setForm('edit')}>수정</TextButton>
+      </div>
+      {error && <p className="mt-1 text-caption text-err">{error}</p>}
+      {book.sort_order === null && book.purchased && (
+        <button onClick={start} disabled={busy} className={`${btnSmall} mt-2 mb-1 w-full`}>
           시작하기
         </button>
-      </div>
-    </Card>
+      )}
+    </div>
   )
 }
 
@@ -322,7 +405,7 @@ function LogForm({
   )
 }
 
-/** 다 읽었어요: 전체 소감 */
+/** 다 읽었어요: 세 문장을 다 써야 저장되고 다음 책으로 넘어감 (DB도 막음) */
 function FinishForm({
   book,
   onSaved,
@@ -332,36 +415,60 @@ function FinishForm({
   onSaved: () => Promise<void>
   onCancel: () => void
 }) {
-  const [review, setReview] = useState('')
+  const [sentences, setSentences] = useState(['', '', ''])
   const { busy, error, run } = useSave()
   const save = () =>
     run(async () => {
-      await updateReadingBook(book.id, { finished_on: appToday(), review: review.trim() || null })
+      await updateReadingBook(book.id, { finished_on: appToday(), review: joinSentences(sentences) })
       await onSaved()
     })
   return (
     <FormBox onSubmit={save} error={error} busy={busy} onCancel={onCancel}>
-      <ReviewField value={review} onChange={setReview} autoFocus />
+      <SentenceFields value={sentences} onChange={setSentences} autoFocus />
     </FormBox>
   )
 }
 
-function ReviewField({
+const SENTENCE_HINTS = ['어떤 내용이었는지', '기억에 남는 부분', '읽고 든 생각']
+
+/** 전체 느낌 세 문장 */
+function SentenceFields({
   value,
   onChange,
   autoFocus,
 }: {
-  value: string
-  onChange: (v: string) => void
+  value: string[]
+  onChange: (v: string[]) => void
   autoFocus?: boolean
 }) {
   return (
+    <fieldset className="flex flex-col gap-2.5">
+      <legend className="mb-2 text-caption font-medium text-ink-2">전체 느낌 세 문장 (문장마다 {SENTENCE_MIN}글자 이상)</legend>
+      {value.map((sentence, i) => (
+        <textarea
+          key={i}
+          rows={2}
+          maxLength={330}
+          autoFocus={autoFocus && i === 0}
+          aria-label={`${i + 1}번째 문장`}
+          placeholder={`${i + 1}. ${SENTENCE_HINTS[i]}`}
+          value={sentence}
+          onChange={(e) => onChange(value.map((s, j) => (j === i ? e.target.value : s)))}
+          className={textareaClass}
+        />
+      ))}
+    </fieldset>
+  )
+}
+
+/** 예전에 자유롭게 쓴 소감 고치기 */
+function ReviewField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
     <label className={labelClass}>
-      전체 느낌 (세 문장 정도, 짧아도 돼요)
+      전체 느낌
       <textarea
         rows={4}
         maxLength={1000}
-        autoFocus={autoFocus}
         placeholder="어떤 이야기였는지, 기억에 남는 장면, 읽고 든 생각"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -390,22 +497,24 @@ function BookForm({
     due: book?.due_date ?? '',
     review: book?.review ?? '',
   })
+  const [sentences, setSentences] = useState(reviewSentences(book?.review ?? null))
   const { busy, error, run } = useSave()
 
   const save = () =>
     run(async () => {
       const pages = Number(form.pages)
       if (!form.title.trim()) throw new Error('책 이름을 적어 주세요.')
-      if (!pages) throw new Error('전체 쪽수를 적어 주세요. 책 마지막 쪽 번호예요.')
-      if (book && pages < currentPage(book))
+      // 아직 안 받은 책은 쪽수를 비워 둘 수 있음 (시작한 뒤에 적음)
+      if (!pages && (!book || startNow || book.total_pages)) throw new Error('전체 쪽수를 적어 주세요. 책 마지막 쪽 번호예요.')
+      if (book && pages && pages < currentPage(book))
         throw new Error(`이미 ${currentPage(book)}쪽까지 읽었어요. 그보다 작게 할 수 없어요.`)
       if (!form.due) throw new Error('마감날을 골라 주세요.')
       const values = {
         title: form.title.trim(),
         author: form.author.trim(),
-        total_pages: pages,
+        total_pages: pages || null,
         due_date: form.due,
-        ...(book?.finished_on && { review: form.review.trim() || null }),
+        ...(book?.finished_on && { review: sentences ? joinSentences(sentences) : form.review.trim() || null }),
         ...(startNow && { started_on: appToday() }),
       }
       if (book) await updateReadingBook(book.id, values)
@@ -471,7 +580,12 @@ function BookForm({
           className={inputClass}
         />
       </label>
-      {book?.finished_on && <ReviewField value={form.review} onChange={(review) => setForm({ ...form, review })} />}
+      {book?.finished_on &&
+        (sentences ? (
+          <SentenceFields value={sentences} onChange={setSentences} />
+        ) : (
+          <ReviewField value={form.review} onChange={(review) => setForm({ ...form, review })} />
+        ))}
     </FormBox>
   )
 }

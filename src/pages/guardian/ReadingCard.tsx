@@ -4,7 +4,6 @@ import ErrorBox from '../../components/ErrorBox'
 import ReadingLogList from '../../components/ReadingLogList'
 import ReadingProgress from '../../components/ReadingProgress'
 import { fetchReadingBooks } from '../../lib/data'
-import { appToday } from '../../lib/date'
 import { finishedBooks, readingNow } from '../../lib/reading'
 import type { ReadingBook } from '../../types'
 
@@ -35,7 +34,7 @@ export default function ReadingCard() {
         <div className="flex flex-col gap-6">
           {now.map((book) => (
             <div key={book.id}>
-              <ReadingProgress book={book} today={appToday()} />
+              <ReadingProgress book={book} />
               {book.logs.length > 0 && (
                 <div className="mt-3">
                   <p className="text-caption font-semibold text-ink-2">최근 읽은 기록</p>
