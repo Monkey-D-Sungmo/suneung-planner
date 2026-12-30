@@ -68,6 +68,8 @@ export type Book = {
   no_block: boolean
   /** 앞 책을 꼭 끝내야 시작할 수 있음 (예: 2회독) */
   needs_prev: boolean
+  /** 시작 예정일: 로드맵에 보여 주기만 함 (할 일은 앞 책을 끝내면 나옴) */
+  start_date: DateString | null
 }
 
 /** daily_tasks: 하루 할 일 */
@@ -191,6 +193,7 @@ export type BookInput = Pick<
   | 'no_block'
   | 'price'
   | 'release_note'
+  | 'start_date'
   | 'target_date'
   | 'has_ot'
   | 'memo'

@@ -157,7 +157,14 @@ function BookProgress({ book, target }: { book: BookStatus; target?: DateString 
       {!finished && (
         <p className="mt-1 flex justify-between gap-2 text-caption text-ink-3">
           <span>{locked ? '같은 과목 앞 교재를 끝내면 열려요' : ''}</span>
-          {target && <span className="shrink-0">목표 ~{formatMonthDay(target)}</span>}
+          {target && (
+            <span className="shrink-0">
+              {/* 아직 시작 전이면 예정 기간, 하는 중이면 목표일만 */}
+              {book.start_date && book.completed === 0
+                ? `예정 ${formatMonthDay(book.start_date)}~${formatMonthDay(target)}`
+                : `목표 ~${formatMonthDay(target)}`}
+            </span>
+          )}
         </p>
       )}
     </li>

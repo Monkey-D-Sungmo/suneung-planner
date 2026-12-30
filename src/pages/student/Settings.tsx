@@ -328,6 +328,7 @@ function BookEditor({
     no_block: book?.no_block ?? false,
     price: book?.price?.toString() ?? '',
     release_note: book?.release_note ?? '',
+    start_date: book?.start_date ?? '',
     target_date: book?.target_date ?? '',
     has_ot: book?.has_ot ?? false,
     memo: book?.memo ?? '',
@@ -361,6 +362,7 @@ function BookEditor({
       no_block: form.no_block,
       price: form.price === '' ? null : Number(form.price),
       release_note: form.release_note.trim() || null,
+      start_date: form.start_date || null,
       target_date: form.target_date || null,
       has_ot: form.has_ot,
       memo: form.memo.trim() || null,
@@ -458,6 +460,15 @@ function BookEditor({
           />
         </label>
       </div>
+      <label className={labelClass}>
+        시작 예정일 (로드맵에만 보여요)
+        <input
+          type="date"
+          value={form.start_date}
+          onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+          className={input}
+        />
+      </label>
       <div>
         <label className={labelClass}>
           목표 끝나는 날
