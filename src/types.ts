@@ -68,7 +68,7 @@ export type Book = {
   no_block: boolean
   /** 앞 책을 꼭 끝내야 시작할 수 있음 (예: 2회독) */
   needs_prev: boolean
-  /** 시작 예정일: 로드맵에 보여 주기만 함 (할 일은 앞 책을 끝내면 나옴) */
+  /** 시작 예정일. 있으면 산 필수 책은 저절로 시작: 앞 책(needs_prev)이 있으면 끝낸 다음 날, 없으면 이날부터 */
   start_date: DateString | null
   /** '듣기' = 영어듣기 책 (이름에서 저절로 정해짐). 같은 과목이라도 나머지 책과 서로 막지 않음 */
   track: '듣기' | null

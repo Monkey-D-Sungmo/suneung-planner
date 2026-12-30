@@ -461,7 +461,7 @@ function BookEditor({
         </label>
       </div>
       <label className={labelClass}>
-        시작 예정일 (로드맵에만 보여요)
+        시작 예정일 (산 책은 때가 되면 저절로 시작돼요)
         <input
           type="date"
           value={form.start_date}

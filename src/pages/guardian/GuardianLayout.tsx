@@ -10,7 +10,7 @@ const tabs = [
   { to: '/guardian/books', label: '교재', end: false },
 ]
 
-/** 보호자 화면 틀: 제목·로그아웃 + 메뉴(주간 요약 / 교재). 모두 읽기 전용 */
+/** 보호자 화면 틀: 제목·로그아웃 + 메뉴(주간 요약 / 교재). '샀어요' 말고는 읽기 전용 */
 export default function GuardianLayout() {
   const { signOut } = useAuth()
   const [studentName, setStudentName] = useState<string | null>(null)

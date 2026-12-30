@@ -16,11 +16,8 @@ const isUpcoming = (book: Book) => book.release_note !== null && book.release_no
 const waitsForPrev = (book: BookStatus) => !book.unlocked && !isFinished(book) && (book.started || book.needs_prev)
 const isFinished = (book: Book) => book.completed >= book.total
 
-/**
- * 교재 목록 (단계별 카드).
- * 학생은 '시작하기'를 누르면 그 책의 오늘 할 일이 만들어지고, 보호자(readOnly)는 상태만 본다.
- */
-export default function BookShoppingList({ readOnly = false }: { readOnly?: boolean }) {
+/** 학생 교재 목록 (단계별 카드). '시작하기'를 누르면 그 책의 오늘 할 일이 만들어짐 (보호자 화면은 GuardianBooks) */
+export default function BookShoppingList() {
   const [data, setData] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -85,16 +82,14 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
         </div>
       </div>
 
-      {!readOnly && (
-        <p className="-mt-3 px-1 text-caption text-ink-2">
-          책을 받으면 <b className="text-ink">시작하기</b>를 눌러요. 시작한 책만 오늘 할 일에 나와요.
-        </p>
-      )}
+      <p className="-mt-3 px-1 text-caption text-ink-2">
+        책을 받으면 <b className="text-ink">시작하기</b>를 눌러요. 시작한 책만 오늘 할 일에 나와요.
+      </p>
 
       {error && <ErrorBox message={error} onRetry={reload} />}
 
       {books.length === 0 && (
-        <p className={emptyClass}>아직 교재가 없어요.{readOnly ? '' : ' 설정에서 추가할 수 있어요.'}</p>
+        <p className={emptyClass}>아직 교재가 없어요. 설정에서 추가할 수 있어요.</p>
       )}
 
       {/* 단계별 묶음 */}
@@ -113,7 +108,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
             <ul className="flex flex-col gap-3">
               {phaseBooks.map((book) => (
                 <li key={book.id}>
-                  <BookCard book={book} readOnly={readOnly} onToggle={() => toggle(book)} />
+                  <BookCard book={book} onToggle={() => toggle(book)} />
                 </li>
               ))}
             </ul>
@@ -124,7 +119,7 @@ export default function BookShoppingList({ readOnly = false }: { readOnly?: bool
   )
 }
 
-function BookCard({ book, readOnly, onToggle }: { book: BookStatus; readOnly: boolean; onToggle: () => void }) {
+function BookCard({ book, onToggle }: { book: BookStatus; onToggle: () => void }) {
   const upcoming = isUpcoming(book)
   return (
     <article className="flex gap-3 rounded-xl border border-outline bg-card p-4">
@@ -145,7 +140,7 @@ function BookCard({ book, readOnly, onToggle }: { book: BookStatus; readOnly: bo
       </div>
 
       <div className="flex w-[92px] shrink-0 flex-col justify-center gap-2">
-        <StartButton book={book} upcoming={upcoming} readOnly={readOnly} onToggle={onToggle} />
+        <StartButton book={book} upcoming={upcoming} onToggle={onToggle} />
         <a
           href={aladinSearchUrl(book.title)}
           target="_blank"
@@ -163,16 +158,14 @@ function BookCard({ book, readOnly, onToggle }: { book: BookStatus; readOnly: bo
 
 const stateBox = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-caption font-semibold'
 
-/** 시작하기 / 진행 중(앞 책 때문에 잠겼으면 대기 중) / 완료 (보호자는 보기만) */
+/** 시작하기 / 진행 중(앞 책 때문에 잠겼으면 대기 중) / 완료 */
 function StartButton({
   book,
   upcoming,
-  readOnly,
   onToggle,
 }: {
   book: BookStatus
   upcoming: boolean
-  readOnly: boolean
   onToggle: () => void
 }) {
   const waiting = waitsForPrev(book)
@@ -184,16 +177,6 @@ function StartButton({
         <CheckIcon className="size-4" />
         완료
       </span>
-    )
-  }
-  if (readOnly) {
-    return book.started ? (
-      <span className={`${stateBox} ${activeClass}`}>
-        <span aria-hidden className="size-1.5 rounded-full bg-current" />
-        {activeLabel}
-      </span>
-    ) : (
-      <span className={`${stateBox} border border-outline text-ink-3`}>시작 전</span>
     )
   }
   if (book.started) {

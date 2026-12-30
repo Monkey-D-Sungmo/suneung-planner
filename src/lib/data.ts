@@ -283,6 +283,12 @@ export async function setBookStarted(id: number, started: boolean, today: DateSt
   if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
 }
 
+/** 보호자의 '샀어요' / 되돌리기. '샀음'만 바뀜 (022). 시작한 책은 되돌릴 수 없음 */
+export async function setBookPurchased(id: number, purchased: boolean, today: DateString): Promise<void> {
+  const { error } = await supabase.rpc('set_book_purchased', { p_book_id: id, p_purchased: purchased, p_date: today })
+  if (error) throw new Error(`저장하지 못했습니다: ${error.message}`)
+}
+
 /** 시작했고 아직 못 끝낸 교재 수 (0이면 오늘 화면에 '시작하기' 안내) */
 export async function countStartedBooks(): Promise<number> {
   const { data, error } = await supabase.from('books').select('completed, total, started').eq('started', true)
