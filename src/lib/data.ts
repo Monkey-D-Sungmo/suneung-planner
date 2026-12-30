@@ -26,7 +26,7 @@ import { supabase } from './supabase'
 export { todayString } from './date'
 
 const BOOK_COLUMNS =
-  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, target_date, target_days, has_ot, memo, needs_prev, plan, early_start, no_block, start_date'
+  'id, student_id, phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, target_date, target_days, has_ot, memo, needs_prev, plan, early_start, no_block, start_date, track'
 
 /** 학습 단계 전체 (순서대로) */
 export async function fetchPhases(): Promise<Phase[]> {
@@ -76,7 +76,7 @@ export async function fetchDailyTasks(
   const { data, error } = await supabase
     .from('daily_tasks')
     .select(
-      'id, student_id, task_date, book_id, amount, done, carried_over, planned_date, units, extra, book:books(id, title, subject, unit, sort_order, memo, has_ot)',
+      'id, student_id, task_date, book_id, amount, done, carried_over, planned_date, units, extra, book:books(id, title, subject, unit, sort_order, memo, has_ot, track)',
     )
     .gte('task_date', from)
     .lte('task_date', to)
@@ -440,17 +440,20 @@ export type StudyToday = StudyData & {
   manualUsed: boolean
   /** 완료할 수 있는 최소 공부 시간(분). DB 함수 study_min_minutes 한 곳에서만 정함 */
   minMinutes: number
+  /** 오리엔테이션만 있는 할 일의 최소 공부 시간(분). DB 함수 study_min_minutes_ot */
+  minMinutesOt: number
   notes: Map<number, string>
 }
 
 export async function fetchStudyToday(today: DateString, carriedFrom: DateString): Promise<StudyToday> {
-  const [study, state, min, notes] = await Promise.all([
+  const [study, state, min, minOt, notes] = await Promise.all([
     fetchStudy(today, today, carriedFrom),
     supabase.from('study_state').select('task_id, manual_on').maybeSingle(),
     supabase.rpc('study_min_minutes'),
+    supabase.rpc('study_min_minutes_ot'),
     fetchStudyNotes(today, today),
   ])
-  const error = state.error ?? min.error
+  const error = state.error ?? min.error ?? minOt.error
   if (error) throw new Error(`공부 상태를 불러오지 못했습니다: ${error.message}`)
   const row = state.data as { task_id: number | null; manual_on: DateString | null } | null
   return {
@@ -458,6 +461,7 @@ export async function fetchStudyToday(today: DateString, carriedFrom: DateString
     lockedTaskId: row?.task_id ?? null,
     manualUsed: row?.manual_on != null && row.manual_on >= today,
     minMinutes: min.data as number,
+    minMinutesOt: minOt.data as number,
     notes,
   }
 }

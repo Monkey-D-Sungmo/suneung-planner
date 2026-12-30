@@ -70,6 +70,8 @@ export type Book = {
   needs_prev: boolean
   /** 시작 예정일: 로드맵에 보여 주기만 함 (할 일은 앞 책을 끝내면 나옴) */
   start_date: DateString | null
+  /** '듣기' = 영어듣기 책 (이름에서 저절로 정해짐). 같은 과목이라도 나머지 책과 서로 막지 않음 */
+  track: '듣기' | null
 }
 
 /** daily_tasks: 하루 할 일 */
@@ -94,7 +96,7 @@ export type BookStatus = Book & { unlocked: boolean }
 
 /** 할 일 + 교재 정보 (화면에 책 이름을 보여 줄 때) */
 export type DailyTaskWithBook = DailyTask & {
-  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order' | 'memo' | 'has_ot'>
+  book: Pick<Book, 'id' | 'title' | 'subject' | 'unit' | 'sort_order' | 'memo' | 'has_ot' | 'track'>
 }
 
 /** study_sessions: 공부한 한 구간 (시작 ~ 멈춤 또는 완료). 시각은 DB 서버 시각 */

@@ -501,12 +501,12 @@ function BookEditor({
       <label className={labelClass}>
         메모 (오늘 화면에 말풍선으로 보여요)
         <textarea
-          rows={2}
-          maxLength={60}
-          placeholder="예: 문제 먼저 풀고 강의 듣기!"
+          rows={5}
+          maxLength={300}
+          placeholder={book ? '한 줄에 하나씩 적어요' : '비워 두면 과목에 맞는 메모가 저절로 들어가요'}
           value={form.memo}
           onChange={(e) => setForm({ ...form, memo: e.target.value })}
-          className={`${input} resize-none py-2.5`}
+          className={`${input} py-2.5`}
         />
       </label>
       <label className="flex min-h-11 items-center gap-2.5 text-body">

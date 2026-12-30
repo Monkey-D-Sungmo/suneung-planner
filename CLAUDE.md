@@ -29,7 +29,7 @@
 
 ## 시작 교재 목록
 
-시작 데이터(`supabase/seed_study.sql`) + 실제 책으로 바꾼 `011_real_books.sql`·`012_task_ranges.sql` + 수학은 `020_math_books.sql` 기준. 실제 데이터는 DB에 있고 설정 화면에서 고친다. 분량 옆 * 는 임시값(실제 책 확인 전).
+시작 데이터(`supabase/seed_study.sql`) + 실제 책으로 바꾼 `011_real_books.sql`·`012_task_ranges.sql` + 수학은 `020_math_books.sql`, 영어는 `021_english_memo.sql` 기준. 실제 데이터는 DB에 있고 설정 화면에서 고친다. 분량 옆 * 는 임시값(실제 책 확인 전).
 
 | 단계 | 과목 | 교재 | 분량 | 순서 |
 |---|---|---|---|---|
@@ -40,14 +40,18 @@
 | | 국어 | EBS 수능 빌드업 독서 (김민정, OT 포함, ~2/28) | 33강 | 50 |
 | | 영어 | 워드마스터 수능 2000 (시작일+20일) | 50 Day | 60 |
 | | 영어 | 워드마스터 수능 2000 (2회독) (1회독을 끝내야 열림, ~2/28) | 50 Day | 65 |
+| | 영어 | EBS 수능특강 Light 영어 (OT 포함, 12/31~1/31) | 36강 | 70 |
+| | 영어 | EBS 수능특강 Light 영어듣기 (OT·인강 없음, 12/31~1/20) | 21강 | 80 |
+| | 영어 | EBS 수능특강 Light 영어듣기 (2회독) (같은 책, 1/21~1/31) | 21강 | 81 |
 | | 통합과학 | EBS 수능 스타트 통합과학 (OT 포함, ~2/28) | 31강 | 110 |
 | 2 개념 | 통합사회 | EBS 수능 스타트 통합사회 | 28강 | 120 |
 | | 국어 | EBS 개념의 나비효과 수능 편 | 35강 | 130 |
 | | 국어 | EBS 개념의 나비효과 수능 편 워크북 (본책과 같이) | 35강 | 130 |
 | | 통합과학 | EBS 수능 빌드업 통합과학 (선택) | 20강* | 150 |
 | | 수학 | EBS 수능 빌드업 확률과 통계 (3/15~4/30) | 40강* | 160 |
-| | 영어 | EBS 수능 빌드업 영어독해 (OT 포함, 1월부터 단어와 같이, ~2/28) | 30강* | 170 |
+| | 영어 | EBS 수능 빌드업 영어독해 (OT 포함, Light 영어를 끝내야 열림, 2/1~2/28) | 30강* | 170 |
 | | 수학 | 2028 수능특강 수학 (5/1~6/30) | 40강* | 175 |
+| | 영어 | 2028 수능특강 영어듣기 (2/1~3/31) | 41강* | 180 |
 | 3 기출 | 통합과학 | EBS 수능 기출 코어 통합과학 | 40강 | 210 |
 | | 통합사회 | EBS 수능 기출 코어 통합사회 | 43강 | 220 |
 | | 통합과학 | EBS 개념완성 학력평가 기출문제집 통합과학 | 30강* | 230 |
@@ -72,7 +76,7 @@
 과목별 잠금 순서 (`sort_order`, 단계 순서대로 이어져야 함. **같은 순서 = 같이 보는 책**, 서로 막지 않고 같이 열림):
 
 - 수학: 바빠 중학수학 → 빌드업 대수 → 빌드업 미적분Ⅰ → 빌드업 확률과 통계 → 수능특강 수학 → 기출 코어 대수 → 기출 코어 미적분Ⅰ → 기출 코어 확률과 통계 → 수능완성 수학 (모두 필수, `needs_prev`) / 스타트 수학은 빌드업 대수가 끝나면 열리고 다른 책을 막지 않음
-- 영어: 워드마스터 → 워드마스터 2회독 (둘 다 다른 책을 막지 않음) / 빌드업 영어독해 → 수능특강 영어 → 수능완성 영어
+- 영어: 세 갈래가 서로 막지 않음. 단어장: 워드마스터 → 2회독 (`no_block`) / 독해: Light 영어 → 빌드업 영어독해 → 수능특강 영어 → 수능완성 영어 / 듣기(`track`): Light 영어듣기 → 2회독 → 수능특강 영어듣기
 - 국어: 빌드업 독서 → 나비효과 + 나비효과 워크북(같이) → 기출의 나비효과 → 수능특강 국어 → 수능완성 국어
 - 통합과학: 스타트 → (빌드업, 선택) → 기출 코어 → 학력평가 기출 → (수능특강, 선택)
 - 통합사회: 스타트 → 기출 코어 → (수능특강, 선택)
@@ -130,7 +134,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 
 실제 컬럼 이름과 구현 결정 (`supabase/migrations/002_study_tables.sql`, 타입은 `src/types.ts`):
 
-- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, start_date, target_date, target_days, has_ot, memo, needs_prev, early_start, no_block, plan, pace_credit, pace_date`), daily_tasks(`task_date, book_id, amount, units, extra, done, carried_over, planned_date`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
+- 컬럼: phases(`name, start_date, end_date, goal, sort_order`), books(`phase_id, subject, title, total, unit, completed, sort_order, optional, price, purchased, started, release_note, started_on, start_date, target_date, target_days, has_ot, memo, needs_prev, early_start, no_block, plan, pace_credit, pace_date, track`), daily_tasks(`task_date, book_id, amount, units, extra, done, carried_over, planned_date`), mock_exams(`name, exam_date`), exam_scores(`mock_exam_id, subject, raw_score, grade, percentile`)
 - users 를 뺀 모든 테이블에 `student_id`(기본값 = 로그인한 사람 id)가 있음. RLS 판단용
 - RLS: 학생은 자기 데이터 읽기·쓰기, 보호자는 연결된 학생 데이터 읽기만. 판단 함수는 `private.readable_student_id()`, `private.writable_student_id()`
 - 수능일 = 마지막 단계(실전)의 `end_date`. 따로 설정 테이블을 두지 않음
@@ -154,11 +158,15 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
   - `has_ot`: 첫 할 일 날은 '오리엔테이션'만, 다음 날부터 1강. `total` 에는 OT 포함(41강 = OT + 1~40강). 앞 책 때문에 잠겨 있었으면 열리는 첫날이 OT
   - `needs_prev`(2회독, 바빠를 뺀 수학책): 앞 필수 책을 끝내기 전에는 시작할 수 없음. 앞 책이 `no_block` 이면 기다리지 않지만, 자기도 `no_block` 이면(2회독, 스타트 수학) 기다림 (`020`). 설정 화면에 없고 DB에서만 바꿈
   - `early_start`(일찍 시작 가능, **모든 책 기본 켜짐**): 단계 시작 전이라도 할 일이 나옴 / `no_block`(워드마스터 1·2회독): 같은 과목 다른 책을 막지 않고, 목표일도 선택 교재처럼 혼자 계산. 둘 다 설정의 교재 수정에서 켜고 끔 (`015_early_parallel.sql`)
-  - `memo`: 오늘 화면 할 일 아래 말풍선(아직 안 한 첫 줄에만), 설정에서 고침. '만들지 않는 것'의 응원 메모와 다름
+  - `memo`: 오늘 화면 할 일 아래 말풍선(아직 안 한 첫 줄에만), 줄바꿈마다 한 줄, 설정에서 고침. 새 책을 메모 없이 추가하면 과목·종류별 메모가 저절로 들어감(글은 `private.default_memo` 한 곳, `021`). OT만 있는 줄에는 메모 대신 "오늘은 OT 강의만 보면 끝!" (`isOtOnly`). '만들지 않는 것'의 응원 메모와 다름
   - 시작했지만 앞 책 때문에 잠긴 책은 교재 탭·보호자 화면에 '대기 중'
 - **수학 일정** (`supabase/migrations/020_math_books.sql`): 수학만, 앞 책을 끝낸 날에는 다음 책이 안 나오고 **다음 날부터** 나옴 (일찍 끝나도 늦게 끝나도 같음. `generate_daily_tasks` 안의 `[020]` 조건, 그날 체크한 할 일의 `task_date` 로 판단)
   - `start_date`(시작 예정일)는 로드맵에 '예정 1/25~3/14'로 **보여 주기만** 함. 할 일 계산에 쓰지 않음. 설정에서 고침
   - 되돌리기: `supabase/rollback_020.sql` (바꾸기 전 수학 교재는 `private.backup_020` 에 있음)
+- **영어 일정** (`supabase/migrations/021_english_memo.sql`)
+  - `books.track`: 영어책 이름에 '듣기'가 있으면 저절로 '듣기'(생성 칸, 직접 못 씀). `book_status` 는 **같은 track 끼리만** 막음
+  - 앞 책을 기다리는(`needs_prev`) 영어책도 수학처럼 앞 책을 끝낸 **다음 날부터** 나옴 (단어장 2회독은 예전 그대로). 기다리지 않는 영어책은 `started_on` 이 앞날이면 그날부터 나옴
+  - 되돌리기: `supabase/rollback_021.sql` (바꾸기 전 교재는 `private.backup_021` 에 있음)
 - **할 일은 범위로** (`supabase/migrations/012_task_ranges.sql`): 화면에 개수가 아니라 '2~3강', 'Day 1~3', '08단원 + Ⅰ단원 총정리', '오리엔테이션' (`taskRange`, `src/lib/plan.ts`). 완료한 줄에 취소선을 긋지 않음(`~` 와 겹쳐 안 읽힘)
   - `daily_tasks.units` = 번호 목록(책의 처음부터 센 순서, OT 있는 책은 1 = OT, 2 = 1강), `amount` = 개수, `extra` = 덧붙는 말. 새 할 일은 아직 안 나온 번호(`private.unassigned_units`)를 앞에서부터 줌
   - **진도표** `books.plan` = `[{"from":8,"to":8,"extra":"Ⅰ단원 총정리"}]`, 한 줄 = 실제로 공부한 하루(번호는 책 번호, OT 제외). 설정의 교재 수정에서 한 줄씩 글로 고침. 있으면 자동 나누기와 목표일 대신 이것을 씀. 못 한 날은 밀리고 그날은 새 줄이 안 나옴 → 로드맵 목표일도 하루씩 밀림
@@ -203,10 +211,10 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 한 번에 한 과목 (`supabase/migrations/019_study_lock.sql`, 계산은 `src/lib/study.ts`, 화면은 `TaskRow`·`FinishForm`):
 
 - **잠금은 할 일 하나 단위**(같은 과목의 두 책도 동시에 못 함), 멈춤 중에도 유지. `study_state`(학생마다 한 줄: `task_id` 지금 하는 할 일, `manual_on` 직접 입력을 마지막으로 쓴 날). 완료하거나 '나중에 이어서'(`study_leave`)를 누르면 풀림. 아침 6시가 지나면 이월로 할 일 줄이 새로 생겨 `task_id` 가 비므로 저절로 풀림. 잠긴 버튼을 누르면 지금 하는 할 일로 데려감
-- **30분**: 값은 DB 함수 `study_min_minutes()` **한 곳**. 화면도 이 값을 읽음 → 바꿀 때는 그 함수만 다시 Run, push 필요 없음. 제한이 있다는 것과 남은 시간은 화면에 미리 보여 주지 않음(지금까지 공부한 시간만)
+- **30분** (OT만 있는 할 일은 10분, `study_min_minutes_ot()`, `021`): 값은 DB 함수 `study_min_minutes()` **한 곳**. 화면도 이 값을 읽음 → 바꿀 때는 그 함수만 다시 Run, push 필요 없음. 제한이 있다는 것과 남은 시간은 화면에 미리 보여 주지 않음(지금까지 공부한 시간만)
   - 세는 법: `private.study_counted_minutes` 와 `study.ts` 의 `taskSessions`+`countedMinutes` 가 같은 규칙. 멈춘 시간은 빠지고, 나눠서 하면 합침. 이월된 할 일은 전날들에 같은 범위를 공부한 시간도 합침(`task_id` 가 비고 같은 책·겹치는 `units`·`planned_date` 이후)
   - 확인 안 된 시간은 안 셈: 2시간 넘게 켜 둔 채 6시가 지나 다른 과목을 시작하면 2시간까지만 남기고 `unconfirmed = true`. '응, 공부 중'을 누른 때까지만 30분에 들어감. 2시간 값은 `private.study_close_orphan` 에도 있음
-- **완료**: `study_complete(id, 한 줄)`. 한 줄은 `study_notes`(할 일마다 하나, 앞뒤 빈칸 빼고 5~200글자). 과목별 질문은 `NOTE_PROMPT`(`src/lib/study.ts`). 완료 취소해도 글은 남아 다시 완료할 때 이어받음
+- **완료**: `study_complete(id, 한 줄)`. 한 줄은 `study_notes`(할 일마다 하나, 앞뒤 빈칸 빼고 5~200글자). 질문은 `notePrompt`(`src/lib/study.ts`): 과목별, 영어듣기만 따로. 완료 취소해도 글은 남아 다시 완료할 때 이어받음
 - **시작을 깜빡했어요**: `study_manual(id, 시작, 끝, 한 줄)` → 바로 완료, `study_sessions.manual = true`('직접 입력'). 모든 과목 통틀어 **하루 한 번**(`manual_on`, 완료 취소해도 안 돌아옴). 그 할 일 날짜의 아침 6시부터 지금까지만, 다른 기록과 겹치면 거절. 잰 시간과 합쳐 30분이 안 되면 저장도 횟수도 안 씀
 - **검사 장치**: `daily_tasks` 트리거 `check_task_done` 이 앱(authenticated)이 바로 `done = true` 로 바꾸는 것을 막음 → 옛 화면의 `set_task_done(id, true)` 도 막힘. 할 일 만들기·이월·완료 취소·교재 고치기는 상관없음. 옛 `study_finish` 는 거절만 함
 - 독서와 일요일 '이번 주 복습'은 잠금·30분과 상관없음
@@ -232,7 +240,7 @@ React + Vite + TypeScript, Tailwind CSS, Supabase(로그인·Postgres·RLS), Rec
 - 모의고사 화면은 Recharts가 커서 따로 불러옴 (`lazy`)
 - 주간 요약 계산은 `src/lib/summary.ts`: 완료율(목표 70%), 공부한 날 = 할 일을 하나라도 끝낸 날(목표 5일), 잘한 점 = 끝낸 할 일이 가장 많은 과목 + 그 주 안의 최장 연속 공부일
 - 설정: 단계 기간(마지막 단계 종료일 = 수능일), 목표 등급(고르면 바로 저장), 교재 추가·수정·삭제. 전체 분량은 끝낸 양보다 작게 못 함
-- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 → 016 → 017 → 018 → 019 → 020 (**020 뒤에는 003·008~012·014·015를 다시 실행하지 않음**: 수학 규칙이 옛 방식으로 덮이거나 뷰의 `start_date` 가 없어져 앱이 오류. 실수로 했으면 020을 한 번 더. **015 뒤에는 008~012를 다시 실행하지 않음**: 계산이 옛 방식으로 덮임. 실수로 했으면 012 → 014 → 015를 한 번씩 더. **019 뒤에는 003·017도 다시 실행하지 않음**, 017을 다시 했으면 019를 한 번 더. 011은 seed의 책 이름을 찾아 바꾸므로 seed의 옛 이름은 그대로 둠. 005·007은 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음. 007은 확률과 통계 정가 14,000원도 넣음)
+- SQL 실행 순서: 001 → 002 → seed_users → seed_study → 003 → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012 → 013 → 014 → 015 → 016 → 017 → 018 → 019 → 020 → 021 (**021 뒤에는 003·008~012·014·015·019·020을 다시 실행하지 않음**: 수학·영어 규칙이나 OT 10분이 옛 방식으로 덮이거나 뷰의 칸이 없어져 앱이 오류. 실수로 했으면 021을 한 번 더. **015 뒤에는 008~012를 다시 실행하지 않음**: 계산이 옛 방식으로 덮임. 실수로 했으면 012 → 014 → 015를 한 번씩 더. **019 뒤에는 003·017도 다시 실행하지 않음**, 017을 다시 했으면 019를 한 번 더. 011은 seed의 책 이름을 찾아 바꾸므로 seed의 옛 이름은 그대로 둠. 005·007은 예전 seed로 넣은 교재를 새 목록으로 고침. 새 seed로 시작했으면 실행해도 바뀌는 것 없음. 007은 확률과 통계 정가 14,000원도 넣음)
 - 교재 목록을 바꿀 때: 새 migration(이미 있는 진도·샀음·완료한 할 일은 유지, 잠긴 교재의 못 한 할 일만 정리) + 위 '시작 교재 목록' 표를 함께 고친다
 
 교재 목록 (`supabase/migrations/006_books_purchase.sql`, 시작하기는 010):

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { isNoteOk, NOTE_MAX, NOTE_PROMPT, timeOnDay } from '../lib/study'
+import { isNoteOk, NOTE_MAX, notePrompt, timeOnDay } from '../lib/study'
 import { btnPrimary, btnSecondary, inputClass, labelClass } from '../lib/ui'
 import { useHoldReload } from '../lib/version'
-import type { DateString, Subject } from '../types'
+import type { Book, DateString } from '../types'
 
 export type ManualTime = { start: number; end: number }
 
@@ -11,7 +11,7 @@ export type ManualTime = { start: number; end: number }
  * onSubmit 은 저장에 실패하면 안내 글을, 잘 되면 null 을 돌려줌 (실패해도 적던 내용은 그대로)
  */
 export default function FinishForm({
-  subject,
+  book,
   day,
   manual,
   initialNote,
@@ -19,7 +19,7 @@ export default function FinishForm({
   onSubmit,
   onCancel,
 }: {
-  subject: Subject
+  book: Pick<Book, 'subject' | 'track'>
   day: DateString
   manual: boolean
   initialNote: string
@@ -32,7 +32,7 @@ export default function FinishForm({
   const [to, setTo] = useState('')
   const [error, setError] = useState<string | null>(null)
   useHoldReload(true)
-  const { ask, example } = NOTE_PROMPT[subject]
+  const { ask, example } = notePrompt(book)
 
   async function submit(e: FormEvent) {
     e.preventDefault()

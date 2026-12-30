@@ -1,5 +1,5 @@
 // 공부 시간 계산 (화면과 분리해 둔 순수 함수). now 는 항상 DB 서버 시각(ms) — 기기 시계를 쓰지 않음
-import type { DailyTask, DateString, StudySession, Subject } from '../types'
+import type { Book, DailyTask, DateString, StudySession, Subject } from '../types'
 import { DAY_START_HOUR } from './date'
 
 const MINUTE = 60 * 1000
@@ -54,7 +54,8 @@ export const countedMinutes = (sessions: StudySession[], now: number) =>
 
 /** 완료할 때 적는 한 줄: 과목별로 무엇을 적을지 */
 const SCIENCE_NOTE = { ask: '오늘 새로 안 것 하나', example: '예: 판의 경계에서 지진이 잦다' }
-export const NOTE_PROMPT: Record<Subject, { ask: string; example: string }> = {
+type NotePrompt = { ask: string; example: string }
+const NOTE_PROMPT: Record<Subject, NotePrompt> = {
   수학: { ask: '오늘 제일 이해 안 된 부분', example: '예: 일차함수 그래프 그리기' },
   영어: { ask: '오늘 제일 안 외워진 단어 3개', example: '예: abandon, vague, retain' },
   국어: { ask: '오늘 지문이 무슨 내용이었는지', example: '예: 조선 시대 화폐가 퍼진 과정' },
@@ -63,6 +64,13 @@ export const NOTE_PROMPT: Record<Subject, { ask: string; example: string }> = {
   한국사: { ...SCIENCE_NOTE, example: '예: 대동법은 광해군 때 시작' },
   종합: { ask: '오늘 제일 아쉬웠던 문제 하나', example: '예: 수학 21번 계산 실수' },
 }
+
+const LISTENING_NOTE: NotePrompt = {
+  ask: '오늘 틀린 문제 번호랑, 못 들은 문장 하나를 영어로 써 줘',
+  example: '예: 3번, 7번 / I was about to leave',
+}
+export const notePrompt = (book: Pick<Book, 'subject' | 'track'>) =>
+  book.track === '듣기' ? LISTENING_NOTE : NOTE_PROMPT[book.subject]
 
 /** 한 줄 최소 글자 수 (DB 함수 private.study_clean_note 와 같은 값) */
 const NOTE_MIN = 5

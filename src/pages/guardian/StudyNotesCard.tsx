@@ -2,8 +2,8 @@ import Card from '../../components/Card'
 import SubjectTag from '../../components/SubjectTag'
 import { formatKoreanDate } from '../../lib/date'
 import { taskRange } from '../../lib/plan'
-import { NOTE_PROMPT } from '../../lib/study'
-import type { DailyTaskWithBook, Subject } from '../../types'
+import { notePrompt } from '../../lib/study'
+import type { DailyTaskWithBook } from '../../types'
 
 /** 보호자용 (읽기 전용): 그 주에 완료하면서 적은 한 줄을 과목별로 모아 보기 */
 export default function StudyNotesCard({
@@ -14,9 +14,13 @@ export default function StudyNotesCard({
   /** null = 못 불러옴 */
   notes: Map<number, string> | null
 }) {
-  const bySubject = new Map<Subject, DailyTaskWithBook[]>()
+  // 영어듣기는 질문이 달라서 영어와 따로 묶음
+  const groups = new Map<string, DailyTaskWithBook[]>()
   const written = tasks.filter((t) => t.done && notes?.has(t.id)).sort((a, b) => b.task_date.localeCompare(a.task_date))
-  for (const t of written) bySubject.set(t.book.subject, [...(bySubject.get(t.book.subject) ?? []), t])
+  for (const t of written) {
+    const key = `${t.book.subject} ${t.book.track ?? ''}`
+    groups.set(key, [...(groups.get(key) ?? []), t])
+  }
 
   return (
     <Card title="과목별 한 줄 기록" aside={written.length > 0 ? `${written.length}개` : undefined}>
@@ -26,15 +30,16 @@ export default function StudyNotesCard({
         </p>
       ) : (
         <div className="flex flex-col">
-          {[...bySubject].map(([subject, list]) => (
-            <details key={subject} open className="border-b border-line last:border-b-0">
+          {[...groups].map(([key, list]) => (
+            <details key={key} open className="border-b border-line last:border-b-0">
               <summary className="min-h-11 cursor-pointer py-2.5">
                 <span className="inline-flex items-center gap-2 align-middle">
-                  <SubjectTag subject={subject} plain />
+                  <SubjectTag subject={list[0].book.subject} plain />
+                  {list[0].book.track && <span className="text-caption text-ink">{list[0].book.track}</span>}
                   <span className="text-caption text-ink-2">{list.length}개</span>
                 </span>
               </summary>
-              <p className="text-caption text-ink-2">{NOTE_PROMPT[subject].ask}</p>
+              <p className="text-caption text-ink-2">{notePrompt(list[0].book).ask}</p>
               <ul className="mt-2 flex flex-col gap-2.5 pb-4">
                 {list.map((t) => (
                   <li key={t.id}>

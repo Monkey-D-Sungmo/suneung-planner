@@ -31,6 +31,9 @@ export function unitsLabel(units: number[], { unit, has_ot }: Pick<Book, 'unit' 
   return parts.join(' + ')
 }
 
+/** 오리엔테이션만 있는 할 일 (DB 함수 private.study_done 과 같은 규칙) */
+export const isOtOnly = (task: DailyTaskWithBook) => task.book.has_ot && task.units.length === 1 && task.units[0] === 1
+
 /** 오늘 할 범위: 번호 범위 + 덧붙는 말 ('08단원 + Ⅰ단원 총정리') */
 export function taskRange(task: DailyTaskWithBook): string {
   if (task.units.length === 0) return withUnit(task.amount, task.book.unit)

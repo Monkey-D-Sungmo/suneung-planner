@@ -35,6 +35,7 @@ import {
   undoTask,
 } from '../../lib/data'
 import { isEmptyReflection } from '../../lib/reflection'
+import { isOtOnly } from '../../lib/plan'
 import { heardKoreanLecture, isSunday, reviewRanges, type ReviewSubject } from '../../lib/review'
 import { countedMinutes, formatMinutes, needsAnswer, onDate, taskSessions, totalMinutes } from '../../lib/study'
 import { useAppToday } from '../../lib/useAppToday'
@@ -259,9 +260,12 @@ export default function Today() {
   const row = (task: DailyTaskWithBook) => {
     const sessions = study && taskSessions(study.sessions, task)
     // 누르는 순간의 서버 시각으로 다시 계산 (화면은 30초마다 다시 그려짐)
+    const minMinutes = study && (isOtOnly(task) ? study.minMinutesOt : study.minMinutes)
     const enough = (extraMinutes = 0) =>
-      study !== null && countedMinutes(taskSessions(study.sessions, task), study.now()) + extraMinutes >= study.minMinutes
-    const tooShort = `${study?.minMinutes}분도 안 걸린다는 게 말이냐!!`
+      study !== null &&
+      minMinutes !== null &&
+      countedMinutes(taskSessions(study.sessions, task), study.now()) + extraMinutes >= minMinutes
+    const tooShort = `${minMinutes}분도 안 걸린다는 게 말이냐!!`
     const check = { taskId: task.id, done: true }
     return (
       <TaskRow
@@ -309,9 +313,11 @@ export default function Today() {
 
   const carried = todayTasks.filter((t) => t.carried_over)
   const fresh = todayTasks.filter((t) => !t.carried_over)
-  // 같은 책이 두 줄(이월 + 오늘 분량)이면 메모는 아직 안 한 첫 줄에만
+  // 같은 책이 두 줄(이월 + 오늘 분량)이면 메모는 아직 안 한 첫 줄에만 (OT 만 있는 줄은 안내가 달라서 따로)
   const memoTaskIds = new Set(
-    todayTasks.filter((t) => t === todayTasks.find((o) => o.book_id === t.book_id && !o.done)).map((t) => t.id),
+    todayTasks
+      .filter((t) => t === todayTasks.find((o) => o.book_id === t.book_id && !o.done && isOtOnly(o) === isOtOnly(t)))
+      .map((t) => t.id),
   )
   const longCarried = todayTasks.filter(
     (t) => t.carried_over && !t.done && carriedDays(t, today) >= CARRY_WARNING_DAYS,
