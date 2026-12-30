@@ -6,6 +6,7 @@ import { leaveButtonId, taskElementId } from '../lib/ui'
 import type { DailyTaskWithBook, DateString, StudySession, Subject } from '../types'
 import FinishForm, { type ManualTime } from './FinishForm'
 import { CheckIcon, LockIcon } from './icons'
+import NumberedLines from './NumberedLines'
 import SubjectTag from './SubjectTag'
 
 const btnBase =
@@ -16,26 +17,6 @@ const btnText =
   'inline-flex min-h-11 shrink-0 items-center px-2 text-caption font-medium text-ink-2 underline underline-offset-2 disabled:opacity-40'
 /** 누를 수는 있지만(안내가 나옴) 아직 안 되는 버튼 */
 const dim = 'opacity-40'
-
-/** 메모를 줄마다. '1. …' 처럼 번호가 있으면 넘친 글이 번호 아래로 들어가지 않게 */
-function MemoLines({ text }: { text: string }) {
-  return (
-    <ul className="relative flex flex-col gap-1">
-      {text
-        .split('\n')
-        .filter((line) => line.trim())
-        .map((line, i) => {
-          const [, number, rest] = line.trim().match(/^(\d+\.)\s*(.+)$/) ?? [null, null, line.trim()]
-          return (
-            <li key={i} className="flex gap-1.5 leading-snug">
-              {number && <span className="shrink-0 tabular-nums">{number}</span>}
-              <span className="min-w-0 break-keep wrap-anywhere">{rest}</span>
-            </li>
-          )
-        })}
-    </ul>
-  )
-}
 
 /**
  * 오늘 할 일 한 줄: 시작 → 잠깐 멈춤·완료·나중에 이어서 → 완료 취소.
@@ -140,7 +121,7 @@ export default function TaskRow({
         // 말풍선: 위쪽 꼬리가 할 일을 가리킴
         <div className="relative mt-2.5 rounded-xl bg-main-soft px-3 py-2 text-caption font-medium text-ink">
           <span aria-hidden className="absolute -top-1 left-4 size-2.5 rotate-45 rounded-[2px] bg-main-soft" />
-          <MemoLines text={memo} />
+          <NumberedLines text={memo} />
         </div>
       )}
 

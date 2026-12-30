@@ -36,8 +36,10 @@ import ReadingCard from './ReadingCard'
 import ReflectionCard from './ReflectionCard'
 import ReviewStatusCard from './ReviewStatusCard'
 import StudyNotesCard from './StudyNotesCard'
+import WeekendReviewCard from './WeekendReviewCard'
 import StudyTimeCard from './StudyTimeCard'
 import { reviewRanges } from '../../lib/review'
+import { WEEKEND_REVIEW_FROM } from '../../lib/weekendReview'
 
 type Base = {
   phases: Phase[]
@@ -156,11 +158,11 @@ export default function WeeklySummary() {
       ) : (
         <>
           <div className="mt-3">
-            <ReviewStatusCard
-              weekStart={weekStart}
-              isThisWeek={isThisWeek}
-              hasStudied={reviewRanges(weekTasks, weekStart).length > 0}
-            />
+            {addDays(weekStart, 5) >= WEEKEND_REVIEW_FROM ? (
+              <WeekendReviewCard weekStart={weekStart} />
+            ) : (
+              <ReviewStatusCard weekStart={weekStart} hasStudied={reviewRanges(weekTasks, weekStart).length > 0} />
+            )}
           </div>
           <div className="mt-3">
             <ReflectionCard weekStart={weekStart} />

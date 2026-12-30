@@ -1,4 +1,5 @@
-// 일요일 '이번 주 복습': 월~토에 체크한 범위를 과목별로 모음
+// 일요일 '돌아보기'에 쓰는 과목, 옛 일요일 복습(2026-12-27 까지)의 범위: 월~토에 체크한 것을 과목별로 모음.
+// 토·일 복습하기는 weekendReview.ts
 import type { DailyTaskWithBook, DateString, Subject } from '../types'
 import { weekRange } from './date'
 import { unitsLabel } from './plan'

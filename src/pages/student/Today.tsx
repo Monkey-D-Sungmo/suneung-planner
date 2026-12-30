@@ -9,7 +9,8 @@ import StudyGuide from '../../components/StudyGuide'
 import StudyPrompt from '../../components/StudyPrompt'
 import TaskRow from '../../components/TaskRow'
 import TestDateBanner from '../../components/TestDateBanner'
-import WeeklyReviewCard from '../../components/WeeklyReviewCard'
+import ReviewLines from '../../components/ReviewLines'
+import WeeklyReflectionCard from '../../components/WeeklyReflectionCard'
 import { appToday, diffDays, formatKoreanDate, weekRange } from '../../lib/date'
 import {
   CARRY_WARNING_DAYS,
@@ -20,26 +21,25 @@ import {
   countStartedBooks,
   examDay,
   fetchDailyTasks,
+  fetchOpenReviews,
   fetchPhases,
   fetchReflection,
   fetchStudyToday,
-  fetchWeeklyReviewDone,
   fixStudyEnd,
   generateDailyTasks,
   leaveStudy,
   pauseStudy,
   saveReflection,
-  setWeeklyReviewDone,
   startStudy,
   type StudyToday,
   undoTask,
 } from '../../lib/data'
-import { isEmptyReflection } from '../../lib/reflection'
 import { isOtOnly } from '../../lib/plan'
-import { heardKoreanLecture, isSunday, reviewRanges, type ReviewSubject } from '../../lib/review'
+import { heardKoreanLecture, isSunday, reviewRanges } from '../../lib/review'
 import { countedMinutes, formatMinutes, needsAnswer, onDate, taskSessions, totalMinutes } from '../../lib/study'
 import { useAppToday } from '../../lib/useAppToday'
-import type { DailyTask, DailyTaskWithBook, DateString, WeeklyReflection } from '../../types'
+import type { Review } from '../../lib/weekendReview'
+import type { DailyTask, DailyTaskWithBook, DateString, Subject, WeeklyReflection } from '../../types'
 import { btnPrimary, leaveButtonId, taskElementId } from '../../lib/ui'
 
 type Loaded = {
@@ -50,14 +50,15 @@ type Loaded = {
   otherWeekTasks: DailyTaskWithBook[]
   /** 교재 탭에서 시작한 책 수 (0이면 대기 화면) */
   startedCount: number
-  /** 일요일의 '이번 주 복습' (일요일이 아니거나 월~토에 체크한 게 없으면 null) */
-  review: {
-    subjects: ReviewSubject[]
-    done: boolean
+  /** 토·일 복습하기 + 전날 못 한 밀린 복습. 없으면 빈 목록 */
+  reviews: Review[]
+  /** 일요일의 돌아보기 (일요일이 아니거나, 월~토에 체크한 게 없거나, 못 불러왔으면 null) */
+  reflection: {
+    subjects: Subject[]
+    saved: WeeklyReflection | null
+    lastPledge: string | null
     /** 국어 강의를 들은 주인지 (질문 하나 더) */
     askLecture: boolean
-    /** 돌아보기. 못 불러왔으면 null (복습 체크만 할 수 있음) */
-    reflection: { saved: WeeklyReflection | null; lastPledge: string | null } | null
   } | null
   /** 오늘 공부 시간 + 지금 하는 할 일. 못 불러왔으면 null (할 일은 보이지만 시작·완료는 못 함) */
   study: StudyToday | null
@@ -92,19 +93,16 @@ async function load(): Promise<Loaded> {
   ])
   const todayTasks = sortTasks(weekTasks.filter((t) => t.task_date === today))
   const study = await loadStudy(today, todayTasks)
-  const subjects = isSunday(today) ? reviewRanges(weekTasks, week.start) : []
-  // 복습 기록을 못 불러와도 오늘 할 일은 그대로 보이게 (체크할 때 오류가 나면 그때 알려 줌)
+  const subjects = isSunday(today) ? reviewRanges(weekTasks, week.start).map((s) => s.subject) : []
+  // 복습·돌아보기를 못 불러와도 오늘 할 일은 그대로 보이게
   const skip = <T,>(fallback: T) => (e: Error) => {
     console.error(e.message)
     return fallback
   }
-  const [reviewDone, reflection] =
-    subjects.length > 0
-      ? await Promise.all([
-          fetchWeeklyReviewDone(week.start).catch(skip(false)),
-          fetchReflection(week.start).catch(skip(null)),
-        ])
-      : [false, null]
+  const [reviews, reflection] = await Promise.all([
+    fetchOpenReviews(today).catch(skip([])),
+    subjects.length > 0 ? fetchReflection(week.start).catch(skip(null)) : null,
+  ])
   const exam = examDay(phases)
   return {
     today,
@@ -112,10 +110,8 @@ async function load(): Promise<Loaded> {
     todayTasks,
     otherWeekTasks: weekTasks.filter((t) => t.task_date !== today),
     startedCount,
-    review:
-      subjects.length > 0
-        ? { subjects, done: reviewDone, askLecture: heardKoreanLecture(weekTasks, week.start), reflection }
-        : null,
+    reviews,
+    reflection: reflection && { ...reflection, subjects, askLecture: heardKoreanLecture(weekTasks, week.start) },
     study,
   }
 }
@@ -201,26 +197,12 @@ export default function Today() {
     if (failed) setError(failed)
   }
 
-  /** 돌아보기 저장 + 복습 체크. 아무것도 안 골랐으면 체크만. 실패하면 카드가 오류를 보여 줌 */
-  async function saveReview(draft: WeeklyReflection | null) {
-    if (!data?.review) return
-    const week = weekRange(data.today).start
-    const values = draft && { ...draft, note: draft.note?.trim() || null }
-    const save = values && (data.review.reflection?.saved || !isEmptyReflection(values))
-    if (save) await saveReflection(week, values)
-    if (!data.review.done) await setWeeklyReviewDone(week, true, data.today)
-    setData((d) => {
-      if (!d?.review) return d
-      const reflection = d.review.reflection && save ? { ...d.review.reflection, saved: values } : d.review.reflection
-      return { ...d, review: { ...d.review, done: true, reflection } }
-    })
-  }
-
-  /** 복습 체크만 풂. 고른 답은 남음 */
-  async function undoReview() {
-    if (!data?.review) return
-    await setWeeklyReviewDone(weekRange(data.today).start, false, data.today)
-    setData((d) => d && { ...d, review: d.review && { ...d.review, done: false } })
+  /** 돌아보기 저장. 실패하면 카드가 오류를 보여 줌 */
+  async function saveWeekReflection(draft: WeeklyReflection) {
+    if (!data?.reflection) return
+    const saved = { ...draft, note: draft.note?.trim() || null }
+    await saveReflection(weekRange(data.today).start, saved)
+    setData((d) => d && { ...d, reflection: d.reflection && { ...d.reflection, saved } })
   }
 
   if (!data) {
@@ -232,7 +214,7 @@ export default function Today() {
     )
   }
 
-  const { today, dday, todayTasks, otherWeekTasks, startedCount, review, study } = data
+  const { today, dday, todayTasks, otherWeekTasks, startedCount, reviews, reflection, study } = data
   const now = study?.now() ?? 0
   const running = study?.sessions.find((s) => s.ended_at === null)
   const mustAnswer = running !== undefined && needsAnswer(running, now)
@@ -366,6 +348,9 @@ export default function Today() {
         </ProgressRing>
       </header>
 
+      {/* 토·일 복습하기: 날짜 카드 바로 아래. 완료 개수·완료율에는 안 들어감 */}
+      {reviews.length > 0 && <ReviewLines reviews={reviews} />}
+
       <div>
         {/* 응원 문구: 오늘 할 일을 다 끝내면 아래 안내 문구가 축하로 바뀜 */}
         {!allDone && <p className="mb-1 text-body font-semibold text-main">훈아 넌 할 수 있어!!</p>}
@@ -399,15 +384,7 @@ export default function Today() {
       )}
 
       {/* 일요일: 이월보다 위. 완료 개수·완료율에는 안 들어감 */}
-      {review && (
-        // key: 못 불러왔던 돌아보기를 다시 불러오면 저장된 답으로 새로 시작 (빈 답으로 덮어쓰지 않게)
-        <WeeklyReviewCard
-          key={`${today}-${review.reflection !== null}`}
-          {...review}
-          onSave={saveReview}
-          onUndo={undoReview}
-        />
-      )}
+      {reflection && <WeeklyReflectionCard key={today} {...reflection} onSave={saveWeekReflection} />}
 
       {startedCount === 0 && todayTasks.length === 0 ? (
         // 대기 화면: 아직 시작한 책이 없음

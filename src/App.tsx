@@ -16,6 +16,7 @@ import Roadmap from './pages/student/Roadmap'
 import Settings from './pages/student/Settings'
 import StudentLayout from './pages/student/StudentLayout'
 import Today from './pages/student/Today'
+import WeekendReview from './pages/student/WeekendReview'
 
 // 모의고사 화면은 그래프 라이브러리(Recharts)가 커서, 탭을 열 때 따로 불러옴
 // 새 버전을 배포하면 예전 파일이 사라져서 불러오기가 실패할 수 있음 → 새로고침 안내
@@ -77,6 +78,7 @@ export default function App() {
           >
             <Route index element={<Navigate to="today" replace />} />
             <Route path="today" element={<Today />} />
+            <Route path="review" element={<WeekendReview />} />
             <Route path="reading" element={<Reading />} />
             <Route path="roadmap" element={<Roadmap />} />
             <Route path="books" element={<Books />} />

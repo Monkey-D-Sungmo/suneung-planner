@@ -137,6 +137,21 @@ export type WeeklyReflection = {
   note: string | null
 }
 
+/** 토·일 복습의 과목 칸 (DB review_checks.item 과 같은 목록) */
+export type ReviewItemKey = '영어 단어' | '영어 독해' | '영어듣기' | Exclude<Subject, '영어'>
+
+/** review_checks: 토·일 복습에서 체크한 과목. 단어는 wrong 만, 나머지는 solved·correct */
+export type ReviewCheck = {
+  item: ReviewItemKey
+  solved: number | null
+  correct: number | null
+  wrong: number | null
+  /** 체크한 날 (아침 6시 기준) */
+  checked_on: DateString
+  /** 처음 체크한 시각 */
+  checked_at: string
+}
+
 /** mock_exams: 모의고사 회차 */
 export type MockExam = {
   id: number

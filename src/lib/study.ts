@@ -53,15 +53,15 @@ export const countedMinutes = (sessions: StudySession[], now: number) =>
   )
 
 /** 완료할 때 적는 한 줄: 과목별로 무엇을 적을지 */
-const SCIENCE_NOTE = { ask: '오늘 새로 안 것 하나', example: '예: 판의 경계에서 지진이 잦다' }
+const SCIENCE_NOTE = { ask: '오늘 제일 어려웠던 것 하나', example: '예: 판의 경계 종류 구분하기' }
 type NotePrompt = { ask: string; example: string }
 const NOTE_PROMPT: Record<Subject, NotePrompt> = {
   수학: { ask: '오늘 제일 이해 안 된 부분', example: '예: 일차함수 그래프 그리기' },
   영어: { ask: '오늘 제일 안 외워진 단어 3개', example: '예: abandon, vague, retain' },
   국어: { ask: '오늘 지문이 무슨 내용이었는지', example: '예: 조선 시대 화폐가 퍼진 과정' },
   통합과학: SCIENCE_NOTE,
-  통합사회: { ...SCIENCE_NOTE, example: '예: 기후에 따라 집 모양이 다르다' },
-  한국사: { ...SCIENCE_NOTE, example: '예: 대동법은 광해군 때 시작' },
+  통합사회: { ...SCIENCE_NOTE, example: '예: 기후 그래프 읽기' },
+  한국사: { ...SCIENCE_NOTE, example: '예: 대동법과 균역법의 차이' },
   종합: { ask: '오늘 제일 아쉬웠던 문제 하나', example: '예: 수학 21번 계산 실수' },
 }
 

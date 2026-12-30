@@ -17,11 +17,21 @@ import type {
   ReadingLog,
   StudySession,
   Subject,
+  ReviewCheck,
+  ReviewItemKey,
   TargetGrade,
   WeeklyReflection,
 } from '../types'
 import { addDays, appToday, diffDays } from './date'
 import { supabase } from './supabase'
+import {
+  isReviewOpen,
+  openReviewDates,
+  reviewItems,
+  reviewPeriod,
+  type Review,
+  type ReviewNumbers,
+} from './weekendReview'
 
 export { todayString } from './date'
 
@@ -359,7 +369,7 @@ export async function deleteReadingLog(id: number): Promise<void> {
 }
 
 // ─────────────────────────────────────────────
-// 일요일 '이번 주 복습' (할 일·진도와 따로. 줄이 있으면 한 것)
+// 2026-12-27 까지의 일요일 복습 (보호자가 지난 주를 볼 때만 읽음) + 일요일 돌아보기
 // ─────────────────────────────────────────────
 
 /** weekStart = 그 주 월요일 */
@@ -367,15 +377,6 @@ export async function fetchWeeklyReviewDone(weekStart: DateString): Promise<bool
   const { data, error } = await supabase.from('weekly_reviews').select('week_start').eq('week_start', weekStart)
   if (error) throw new Error(`복습 기록을 불러오지 못했습니다: ${error.message}`)
   return data.length > 0
-}
-
-export async function setWeeklyReviewDone(weekStart: DateString, done: boolean, today: DateString): Promise<void> {
-  const { error } = done
-    ? await supabase
-        .from('weekly_reviews')
-        .upsert({ week_start: weekStart, done_on: today }, { onConflict: 'student_id,week_start', ignoreDuplicates: true })
-    : await supabase.from('weekly_reviews').delete().eq('week_start', weekStart)
-  if (error) throw new Error(`복습 체크를 저장하지 못했습니다: ${error.message}`)
 }
 
 /** 그 주의 돌아보기 + 그 전주에 고른 다짐. weekStart = 그 주 월요일 */
@@ -403,6 +404,56 @@ export async function saveReflection(weekStart: DateString, values: WeeklyReflec
     .from('weekly_reflections')
     .upsert({ ...values, week_start: weekStart }, { onConflict: 'student_id,week_start' })
   if (error) throw new Error(`돌아보기를 저장하지 못했습니다: ${error.message}`)
+}
+
+// ─────────────────────────────────────────────
+// 토·일 복습하기 (023). 범위와 한 줄은 그 기간에 완료한 할 일에서 계산, 저장하는 것은 체크와 숫자뿐
+// ─────────────────────────────────────────────
+
+const CHECK_COLUMNS = 'item, solved, correct, wrong, checked_on, checked_at'
+
+/** 그 토요일(또는 일요일)의 복습 */
+export async function fetchReview(reviewDate: DateString, today: DateString): Promise<Review> {
+  const { from, to } = reviewPeriod(reviewDate)
+  const [tasks, notes, checks] = await Promise.all([
+    fetchDailyTasks(from, to),
+    fetchStudyNotes(from, to),
+    supabase.from('review_checks').select(CHECK_COLUMNS).eq('review_date', reviewDate),
+  ])
+  if (checks.error) throw new Error(`복습 기록을 불러오지 못했습니다: ${checks.error.message}`)
+  return {
+    date: reviewDate,
+    overdue: reviewDate < today,
+    items: reviewItems(tasks, notes, reviewDate),
+    checks: new Map((checks.data as ReviewCheck[]).map((c) => [c.item, c])),
+  }
+}
+
+/** 학생이 오늘 할 수 있는 복습: 밀린 것 먼저. 평일(월요일 빼고)에는 아무것도 부르지 않음 */
+export async function fetchOpenReviews(today: DateString): Promise<Review[]> {
+  const reviews = await Promise.all(openReviewDates(today).map((d) => fetchReview(d, today)))
+  return reviews.filter((r) => isReviewOpen(r, today))
+}
+
+/** 체크하기 / 숫자 고치기 (복습 날과 그다음 날만) */
+export async function saveReviewCheck(
+  reviewDate: DateString,
+  item: ReviewItemKey,
+  numbers: ReviewNumbers,
+  today: DateString,
+): Promise<ReviewCheck> {
+  const { error } = await supabase.rpc('save_review_check', {
+    p_review_date: reviewDate,
+    p_item: item,
+    p_solved: numbers.solved,
+    p_correct: numbers.correct,
+    p_wrong: numbers.wrong,
+    p_date: today,
+  })
+  if (error) throw new Error(error.message)
+  const saved = await supabase.from('review_checks').select(CHECK_COLUMNS).eq('review_date', reviewDate).eq('item', item).single()
+  if (saved.error) throw new Error(`복습 기록을 불러오지 못했습니다: ${saved.error.message}`)
+  return saved.data as ReviewCheck
 }
 
 // ─────────────────────────────────────────────
